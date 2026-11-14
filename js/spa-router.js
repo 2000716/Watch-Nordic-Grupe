@@ -92,6 +92,7 @@ function resolveTarget(target) {
 function setStyles(template, route) {
   const links = Array.from(template.content.querySelectorAll("link[data-spa-style]"));
   const activeStyles = [];
+  const stylePromises = [];
 
   for (const marker of links) {
     const href = new URL(marker.dataset.href, window.location.href).href;
@@ -101,6 +102,14 @@ function setStyles(template, route) {
       link.rel = "stylesheet";
       link.href = href;
       link.dataset.spaOwner = route;
+
+      // Sikrer at vi venter til stilarket er ferdig lastet (Fjerner rå koder/blaffring)
+      const cssPromise = new Promise(resolve => {
+        link.onload = resolve;
+        link.onerror = resolve;
+      });
+      stylePromises.push(cssPromise);
+
       document.head.appendChild(link);
       stylesheetCache.set(`${route}:${href}`, link);
     }
@@ -110,6 +119,8 @@ function setStyles(template, route) {
   for (const style of stylesheetCache.values()) {
     style.disabled = !activeStyles.includes(style);
   }
+
+  return Promise.all(stylePromises);
 }
 
 function createView(route, template, routeKey) {
@@ -218,7 +229,10 @@ async function activateView(view, section, navigationId) {
     activeView = null;
   }
 
-  setStyles(templates.get(view.route), view.route);
+  // VENT PÅ AT STILENE ER FERDIG LASTET (Forhindrer rå koder / blaffring)
+  await setStyles(templates.get(view.route), view.route);
+  if (navigationId !== latestNavigationId) return;
+
   document.title = view.title;
   document.body.className = view.bodyClass;
   if (view.bodyStyle) document.body.setAttribute("style", view.bodyStyle);
@@ -237,7 +251,7 @@ async function activateView(view, section, navigationId) {
     view.initialized = true;
     if (navigationId !== latestNavigationId) return;
     if (typeof window.initNav === "function") window.initNav();
-    document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
+    // MERK: Fjernet uønsket DOMContentLoaded-utsendelse som krasjet moduler
   }
 
   if (navigationId !== latestNavigationId) return;
