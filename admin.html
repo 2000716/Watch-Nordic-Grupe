@@ -81,7 +81,7 @@
             <div id="tabFilmer" class="tab-content hidden">
                 <div class="spa-inline-admin-11">
                     <h2>Filmoversikt</h2>
-                    <input type="text" id="sokFilmer" placeholder="Søk i filmer..." class="spa-inline-admin-12">
+                    <input type="text" id="sokFilmer" placeholder="Søk i filmer..." class="spa-inline-admin-12" data-spa-input="spa-handler-admin-18">
                 </div>
                 <p class="spa-inline-admin-13"><i class="fas fa-info-circle spa-inline-admin-14"></i> Klikk på en filmrad i tabellen for å redigere dens oppsett.</p>
                 <table>
@@ -108,7 +108,7 @@
             <div id="tabSerier" class="tab-content hidden">
                 <div class="spa-inline-admin-16">
                     <h2>Serieoversikt</h2>
-                    <input type="text" id="sokSerier" placeholder="Søk i serier..." class="spa-inline-admin-17">
+                    <input type="text" id="sokSerier" placeholder="Søk i serier..." class="spa-inline-admin-17" data-spa-input="spa-handler-admin-19">
                 </div>
                 <p class="spa-inline-admin-18"><i class="fas fa-info-circle spa-inline-admin-19"></i> Klikk på en serierad i tabellen for å redigere dens oppsett.</p>
                 <table>
@@ -179,6 +179,36 @@
             <div id="tabLeggTil" class="tab-content hidden">
                 <h2 id="skjemaTittelHeading">Legg til ny tittel</h2>
                 <p id="skjemaUnderTekst">Fyll ut skjemaet for å publisere en film eller serie.</p>
+
+                <section class="management-card tmdb-search">
+                    <h3>Søk i TMDB</h3>
+                    <p>Hent metadata til skjemaet. Nøkkelen brukes direkte i nettleseren, kan sees i nettverksverktøy og lagres ikke.</p>
+                    <form id="tmdbSearchForm">
+                        <div class="form-grid">
+                            <div>
+                                <label for="tmdbApiKey">TMDB API-nøkkel</label>
+                                <input id="tmdbApiKey" type="password" autocomplete="off" required>
+                            </div>
+                            <div>
+                                <label for="tmdbQuery">Søk etter tittel</label>
+                                <input id="tmdbQuery" type="search" placeholder="Søk etter film eller serie..." required>
+                            </div>
+                            <div>
+                                <label for="tmdbMediaType">Innholdstype</label>
+                                <select id="tmdbMediaType">
+                                    <option value="multi">Filmer og serier</option>
+                                    <option value="movie">Filmer</option>
+                                    <option value="tv">Serier</option>
+                                </select>
+                            </div>
+                            <div class="tmdb-search-action">
+                                <button id="tmdbSearchButton" type="submit"><i class="fas fa-search"></i> Søk i TMDB</button>
+                            </div>
+                        </div>
+                    </form>
+                    <p id="tmdbSearchStatus" class="tmdb-search-status" aria-live="polite"></p>
+                    <div id="tmdbSearchResults" class="tmdb-search-results"></div>
+                </section>
 
                 <div class="spa-inline-admin-21">
                     <div class="form-grid">

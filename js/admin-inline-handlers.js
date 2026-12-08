@@ -40,5 +40,11 @@ export default {
   },
   "spa-handler-admin-17"(event) {
     window.opprettMenyside();
+  },
+  "spa-handler-admin-18"(event) {
+    window.filterTabell("filmer");
+  },
+  "spa-handler-admin-19"(event) {
+    window.filterTabell("serier");
   }
 };

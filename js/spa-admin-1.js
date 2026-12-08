@@ -3,6 +3,8 @@
     import { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
     import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
+    let tmdbSearchController = null;
+
     // Hjelpefunksjon for å unngå XSS-injeksjoner i innerHTML
     function escapeHtml(str) {
         if (!str) return '';
@@ -44,6 +46,9 @@
     });
 
     function visLoginSkjema() {
+        tmdbSearchController?.abort();
+        const apiKeyInput = document.getElementById("tmdbApiKey");
+        if (apiKeyInput) apiKeyInput.value = "";
         document.getElementById("loginSection")?.classList.remove("hidden");
         document.getElementById("adminSection")?.classList.add("hidden");
     }
@@ -708,3 +713,190 @@
             row.style.display = row.innerText.toLowerCase().includes(query) ? "" : "none";
         });
     }
+
+    async function fetchTmdb(path, apiKey, params, signal) {
+        const url = new URL(`https://api.themoviedb.org/3${path}`);
+        url.search = new URLSearchParams({ ...params, api_key: apiKey }).toString();
+
+        const response = await fetch(url, { signal });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.status_message || `TMDB returnerte HTTP ${response.status}.`);
+        }
+        return data;
+    }
+
+    function setTmdbStatus(message, isError = false) {
+        const status = document.getElementById("tmdbSearchStatus");
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle("error", isError);
+    }
+
+    function renderTmdbResults(results, selectedType, apiKey) {
+        const container = document.getElementById("tmdbSearchResults");
+        if (!container) return;
+        container.replaceChildren();
+
+        const matches = results.filter(result =>
+            result.media_type === "movie" ||
+            result.media_type === "tv" ||
+            selectedType === "movie" ||
+            selectedType === "tv"
+        );
+
+        if (matches.length === 0) {
+            setTmdbStatus("Ingen filmer eller serier ble funnet.");
+            return;
+        }
+
+        matches.slice(0, 20).forEach(result => {
+            const mediaType = result.media_type || selectedType;
+            const title = result.title || result.name || "Uten tittel";
+            const year = (result.release_date || result.first_air_date || "").slice(0, 4);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "tmdb-result";
+
+            if (result.poster_path) {
+                const poster = document.createElement("img");
+                poster.src = `https://image.tmdb.org/t/p/w185${result.poster_path}`;
+                poster.alt = "";
+                poster.loading = "lazy";
+                button.appendChild(poster);
+            }
+
+            const details = document.createElement("span");
+            const name = document.createElement("strong");
+            name.textContent = title;
+            const meta = document.createElement("small");
+            meta.textContent = `${mediaType === "tv" ? "Serie" : "Film"}${year ? ` · ${year}` : ""}`;
+            details.append(name, meta);
+            button.appendChild(details);
+
+            button.addEventListener("click", () => loadTmdbDetails(result, mediaType, apiKey));
+            container.appendChild(button);
+        });
+
+        setTmdbStatus(`Fant ${matches.length} treff. Velg en tittel for å fylle ut skjemaet.`);
+    }
+
+    async function searchTmdb() {
+        const apiKey = document.getElementById("tmdbApiKey")?.value.trim();
+        const searchTerm = document.getElementById("tmdbQuery")?.value.trim();
+        const selectedType = document.getElementById("tmdbMediaType")?.value || "multi";
+        const searchButton = document.getElementById("tmdbSearchButton");
+        const resultsContainer = document.getElementById("tmdbSearchResults");
+
+        if (!apiKey || !searchTerm) {
+            setTmdbStatus("Skriv inn både API-nøkkel og søketekst.", true);
+            return;
+        }
+
+        tmdbSearchController?.abort();
+        const controller = new AbortController();
+        tmdbSearchController = controller;
+        if (searchButton) searchButton.disabled = true;
+        resultsContainer?.replaceChildren();
+        setTmdbStatus("Søker i TMDB …");
+
+        try {
+            const endpoint = selectedType === "multi" ? "/search/multi" : `/search/${selectedType}`;
+            const data = await fetchTmdb(endpoint, apiKey, {
+                query: searchTerm,
+                language: "nb-NO",
+                include_adult: "false"
+            }, controller.signal);
+            if (tmdbSearchController !== controller) return;
+            renderTmdbResults(data.results || [], selectedType, apiKey);
+        } catch (error) {
+            if (error.name === "AbortError") return;
+            console.error("TMDB-søk feilet:", error);
+            setTmdbStatus(`Kunne ikke søke i TMDB: ${error.message}`, true);
+        } finally {
+            if (tmdbSearchController === controller) {
+                tmdbSearchController = null;
+                if (searchButton) searchButton.disabled = false;
+            }
+        }
+    }
+
+    async function loadTmdbDetails(result, mediaType, apiKey) {
+        tmdbSearchController?.abort();
+        const controller = new AbortController();
+        tmdbSearchController = controller;
+        setTmdbStatus("Henter metadata fra TMDB …");
+
+        try {
+            const details = await fetchTmdb(`/${mediaType}/${result.id}`, apiKey, {
+                language: "nb-NO",
+                append_to_response: "credits,videos,release_dates,content_ratings"
+            }, controller.signal);
+            if (tmdbSearchController !== controller) return;
+            populateContentForm(details, mediaType);
+            setTmdbStatus(`Metadata for «${details.title || details.name}» er lagt inn i skjemaet.`);
+        } catch (error) {
+            if (error.name === "AbortError") return;
+            console.error("Kunne ikke hente TMDB-detaljer:", error);
+            setTmdbStatus(`Kunne ikke hente tittelens metadata: ${error.message}`, true);
+        } finally {
+            if (tmdbSearchController === controller) tmdbSearchController = null;
+        }
+    }
+
+    function populateContentForm(details, mediaType) {
+        const idInput = document.getElementById("inpId");
+        if (idInput?.hasAttribute("data-redigerer")) window.nullstillSkjema();
+        window.byttTab("leggTil");
+
+        document.getElementById("inpType").value = mediaType === "tv" ? "serier" : "filmer";
+        window.byttInnholdsType();
+        document.getElementById("inpTittel").value = details.title || details.name || "";
+        document.getElementById("inpRating").value = details.vote_average ? details.vote_average.toFixed(1) : "";
+        document.getElementById("inpBeskrivelse").value = details.overview || "";
+        window.genererIDogAutomater();
+
+        const releaseDate = details.release_date || details.first_air_date || "";
+        document.getElementById("metaAar").value = releaseDate.slice(0, 4);
+        document.getElementById("metaAldersgrense").value = mediaType === "tv"
+            ? details.content_ratings?.results?.find(item => item.iso_3166_1 === "NO")?.rating || ""
+            : details.release_dates?.results?.find(item => item.iso_3166_1 === "NO")
+                ?.release_dates?.find(item => item.certification)?.certification || "";
+        document.getElementById("metaSjanger").value = details.genres?.[0]?.name || "";
+
+        const runtime = details.runtime || details.episode_run_time?.[0];
+        document.getElementById("metaVarighet").value = runtime
+            ? (runtime < 60 ? `${runtime} min` : `${Math.floor(runtime / 60)} t ${runtime % 60} min`)
+            : "";
+
+        const crew = details.credits?.crew || [];
+        const creators = mediaType === "tv"
+            ? (details.created_by || []).map(person => person.name)
+            : crew.filter(person => person.job === "Director").map(person => person.name);
+        document.getElementById("inpRegissor").value = creators.join(", ");
+        document.getElementById("inpSkuespillere").value = (details.credits?.cast || [])
+            .slice(0, 8)
+            .map(person => person.name)
+            .join(", ");
+
+        const poster = details.poster_path ? `https://image.tmdb.org/t/p/original${details.poster_path}` : "";
+        const backdrop = details.backdrop_path ? `https://image.tmdb.org/t/p/original${details.backdrop_path}` : "";
+        document.getElementById("inpPoster").value = poster;
+        document.getElementById("inpPosterVertikal").value = poster;
+        document.getElementById("inpBakgrunn").value = backdrop;
+        document.getElementById("inpBakgrunnMobil").value = backdrop;
+        document.getElementById("inpBanner").value = backdrop;
+        document.getElementById("inpBannerMobil").value = backdrop;
+
+        const trailer = details.videos?.results?.find(video =>
+            video.site === "YouTube" && video.type === "Trailer"
+        );
+        document.getElementById("inpTrailer").value = trailer
+            ? `https://www.youtube.com/watch?v=${trailer.key}`
+            : "";
+    }
+
+    document.getElementById("tmdbSearchForm")?.addEventListener("submit", event => {
+        event.preventDefault();
+        searchTmdb();
+    });

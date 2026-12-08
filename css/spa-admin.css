@@ -377,3 +377,17 @@
 #spa-root .spa-view .spa-inline-admin-47 { margin-top: 25px; display: flex; gap: 10px; }
 
 #spa-root .spa-view .spa-inline-admin-48 { background: #0D2328; color: var(--text-main); border: 1px solid var(--border-color); }
+
+.tmdb-search { margin: 20px 0; }
+.tmdb-search .form-grid { align-items: end; }
+.tmdb-search-action button { margin: 8px 0 16px; }
+.tmdb-search-status { margin-top: 12px; }
+.tmdb-search-status:empty { display: none; }
+.tmdb-search-status.error { color: var(--danger); }
+.tmdb-search-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+.tmdb-result { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 8px; background: #0D2328; border: 1px solid var(--border-color); color: var(--text-main); text-align: left; }
+.tmdb-result:hover { background: #173338; }
+.tmdb-result img { width: 42px; height: 62px; flex: 0 0 auto; border-radius: 4px; object-fit: cover; }
+.tmdb-result span { display: grid; gap: 5px; min-width: 0; }
+.tmdb-result strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmdb-result small { color: var(--text-muted); }
