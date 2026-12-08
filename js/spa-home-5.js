@@ -40,7 +40,7 @@
   // ==================== FIREBASE IMPORT & INITIALISERING ==================== //
   import { auth, db } from "../firebase-oppsett.js";
   import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-  import { doc, updateDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+  import { doc, setDoc, updateDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
   let filmer = {};
   let serier = {};
@@ -280,20 +280,47 @@
         seNa.onclick = () => { window.spaNavigate(`film.html?navn=${encodeURIComponent(film.key)}`); };
       }
 
-      if (addBtn && film.tittel) {
-        const key = film.tittel.toLowerCase().replace(/\s+/g, '-');
-        let liste = sikkerJSONParse(localStorage.getItem("minListe"), []);
-        addBtn.innerHTML = liste.includes(key) ? '<i class="fas fa-check"></i>' : '<i class="fas fa-plus"></i>';
+      if (addBtn && film.key) {
+        const key = `${film.type}:${film.key}`;
+        const getActiveProfile = () => {
+          const index = parseInt(localStorage.getItem("aktivProfilIndex"), 10) || 0;
+          const name = localStorage.getItem("aktivProfil");
+          return heleProfilArrayet[index] || heleProfilArrayet.find(profile => profile.navn === name);
+        };
+        const updateButton = isAdded => {
+          addBtn.innerHTML = isAdded ? '<i class="fas fa-check"></i>' : '<i class="fas fa-plus"></i>';
+          addBtn.setAttribute("aria-label", isAdded ? "Fjern fra Min liste" : "Legg til i Min liste");
+        };
+        const activeProfile = getActiveProfile();
+        updateButton(Array.isArray(activeProfile?.minListe) && activeProfile.minListe.includes(key));
 
-        addBtn.onclick = () => {
-          let currentListe = sikkerJSONParse(localStorage.getItem("minListe"), []);
-          if (currentListe.includes(key)) {
-            currentListe = currentListe.filter(item => item !== key);
-          } else {
-            currentListe.push(key);
+        addBtn.onclick = async () => {
+          const activeProfile = getActiveProfile();
+          const profileIndex = heleProfilArrayet.indexOf(activeProfile);
+          if (!registrertBruker || !activeProfile || profileIndex < 0) {
+            console.error("Kan ikke oppdatere Min liste uten en aktiv brukerprofil.");
+            return;
           }
-          localStorage.setItem("minListe", JSON.stringify(currentListe));
-          addBtn.innerHTML = currentListe.includes(key) ? '<i class="fas fa-check"></i>' : '<i class="fas fa-plus"></i>';
+
+          addBtn.disabled = true;
+          try {
+            const currentList = Array.isArray(activeProfile.minListe) ? activeProfile.minListe : [];
+            const nextList = currentList.includes(key)
+              ? currentList.filter(item => item !== key)
+              : [...currentList, key];
+            const updatedProfiles = heleProfilArrayet.map((profile, index) => (
+              index === profileIndex ? { ...profile, minListe: nextList } : profile
+            ));
+
+            await setDoc(doc(db, "users", registrertBruker.uid), { profiler: updatedProfiles }, { merge: true });
+            heleProfilArrayet = updatedProfiles;
+            localStorage.setItem("watch_nordic_profiles_cache", JSON.stringify(updatedProfiles));
+            updateButton(nextList.includes(key));
+          } catch (error) {
+            console.error("Kunne ikke lagre Min liste i Firebase:", error);
+          } finally {
+            addBtn.disabled = false;
+          }
         };
       }
 

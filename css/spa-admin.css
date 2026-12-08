@@ -378,7 +378,10 @@
 
 #spa-root .spa-view .spa-inline-admin-48 { background: #0D2328; color: var(--text-main); border: 1px solid var(--border-color); }
 
-.tmdb-search { margin: 20px 0; }
+.tmdb-search { margin-top: 20px; }
+.tmdb-search summary { color: var(--text-muted); cursor: pointer; font-size: 14px; font-weight: 600; }
+.tmdb-search[open] { padding-top: 12px; border-top: 1px solid var(--border-color); }
+.tmdb-search[open] summary { margin-bottom: 12px; color: var(--text-main); }
 .tmdb-search .form-grid { align-items: end; }
 .tmdb-search-action button { margin: 8px 0 16px; }
 .tmdb-search-status { margin-top: 12px; }

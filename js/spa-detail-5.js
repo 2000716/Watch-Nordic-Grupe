@@ -417,25 +417,45 @@
      4. DATA-SYNKRONISERING OG BRUKERSESJON
      ========================================== */
   function sjekkAldersgrense(profilData) {
-    if (!profilData || !profilData.aldersgrense || !data) return true;
+    if (!profilData?.isKids || !data) return true;
+    if (!Array.isArray(data.metadata)) return false;
 
-    const innholdAldersgrense = data.metadata ? data.metadata.find(m => String(m).toLowerCase().includes("år")) : null;
-    if (!innholdAldersgrense) return true;
+    const egnetForBarn = data.metadata.some(meta => {
+      if (typeof meta !== "string") return false;
+      const value = meta.toLowerCase();
+      return value.includes("barn")
+        || value.includes("familie")
+        || value.includes("animasjon")
+        || value === "alle";
+    });
+    if (!egnetForBarn) return false;
 
-    const grensTallInnhold = parseInt(innholdAldersgrense, 10) || 0;
-    const grensTallProfil = parseInt(profilData.aldersgrense, 10) || 99;
+    const ratingValues = data.metadata.flatMap(meta => {
+      if (typeof meta !== "string") return [];
+      const matches = meta.matchAll(/(?:^|\D)(18|16|15|12|9|6)\s*(?:\+|\u00e5r)?(?=$|[\s,;:|)])/gi);
+      return Array.from(matches, match => Number.parseInt(match[1], 10));
+    });
+    const contentAge = ratingValues.length ? Math.max(...ratingValues) : 0;
+    const maximumAge = /^(a|alle)$/i.test(String(profilData.maksAldersgrense || "12"))
+      ? 0
+      : Number.parseInt(profilData.maksAldersgrense, 10) || 12;
 
-    return grensTallProfil >= grensTallInnhold;
+    return contentAge <= maximumAge;
   }
 
   function synkroniserLokalData() {
     let profilData = heleProfilArrayet.find(p => p.navn === aktivProfil) || heleProfilArrayet[aktivProfilIndex];
 
     if (profilData) {
-      if (!sjekkAldersgrense(profilData) && watchBtn) {
-        watchBtn.classList.add("locked");
-        watchBtn.disabled = true;
-        watchBtn.title = "Denne profilen har ikke tilgang på grunn av aldersgrense.";
+      if (watchBtn) {
+        const aldersBegrenset = !sjekkAldersgrense(profilData);
+        watchBtn.disabled = erUtilgjengelig || aldersBegrenset;
+        watchBtn.classList.toggle("locked", erUtilgjengelig || aldersBegrenset);
+        if (aldersBegrenset) {
+          watchBtn.title = "Denne profilen har ikke tilgang på grunn av aldersgrense.";
+        } else {
+          watchBtn.removeAttribute("title");
+        }
       }
 
       status = (profilData.historikk && profilData.historikk[navn]) ? profilData.historikk[navn] : "ikke-påbegynt";
@@ -490,6 +510,22 @@
       sessionStorage.clear();
       window.spaNavigate("index.html");
     }
+  });
+
+  window.addEventListener("spa:routechange", (event) => {
+    if (event.detail?.route !== "detail" || !isCurrentDetail()) return;
+
+    aktivProfil = localStorage.getItem("aktivProfil") || "Hovedprofil";
+    aktivProfilIndex = parseInt(localStorage.getItem("aktivProfilIndex") || "0", 10);
+    const cachedProfiles = localStorage.getItem("watch_nordic_profiles_cache");
+    if (cachedProfiles) {
+      try {
+        heleProfilArrayet = JSON.parse(cachedProfiles);
+      } catch (error) {
+        console.error("Feil ved lesing av profil-cache:", error);
+      }
+    }
+    synkroniserLokalData();
   });
 
   /* ==========================================
