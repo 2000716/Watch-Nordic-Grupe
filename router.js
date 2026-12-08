@@ -3,15 +3,22 @@
 // ==========================================
 
 const routes = {
-    hjem: "view-hjem",
-    serier: "view-serier",
-    film: "view-hjem",
-    nyheter: "view-hjem",
-    "min-liste": "view-hjem",
-    sok: "view-sok",
-    konto: "view-konto",
-    filminfo: "view-filminfo",
-    avspiller: "view-avspiller"
+    hjem: "view-app",
+    serier: "view-app",
+    film: "view-app",
+    nyheter: "view-app",
+    "min-liste": "view-app",
+    sok: "view-app",
+    konto: "view-app",
+    filminfo: "view-app",
+    avspiller: "view-app",
+    velkommen: "view-app",
+    innlogging: "view-app",
+    profilvalg: "view-app",
+    profilbilde: "view-app",
+    om: "view-app",
+    kontakt: "view-app",
+    personvern: "view-app"
 };
 
 
@@ -45,6 +52,10 @@ window.byttSide = function(sideId, params = {}) {
 
     // Vis siden
     view.style.display = "block";
+
+    document.dispatchEvent(new CustomEvent("sideByttet", {
+        detail: { side: sideId, params }
+    }));
 
 
     // ======================================
@@ -121,10 +132,6 @@ window.byttSide = function(sideId, params = {}) {
     if (aktivLink) {
         aktivLink.classList.add("active");
     }
-
-    window.dispatchEvent(new CustomEvent("sideByttet", {
-        detail: { side: sideId, params }
-    }));
 };
 
 
@@ -141,15 +148,6 @@ function hentRouteFraUrl() {
         return {
             side: "hjem",
             params: {}
-        };
-    }
-
-    if (hash.startsWith("film-")) {
-        return {
-            side: "filminfo",
-            params: {
-                id: new URLSearchParams(`id=${hash.slice(5)}`).get("id")
-            }
         };
     }
 
