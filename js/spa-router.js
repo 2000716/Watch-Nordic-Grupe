@@ -96,7 +96,8 @@ function setStyles(template, route) {
 
   for (const marker of links) {
     const href = new URL(marker.dataset.href, window.location.href).href;
-    let link = stylesheetCache.get(`${route}:${href}`);
+    const cacheKey = `${route}:${href}`;
+    let link = stylesheetCache.get(cacheKey);
     if (!link) {
       link = document.createElement("link");
       link.rel = "stylesheet";
@@ -105,22 +106,44 @@ function setStyles(template, route) {
 
       // Sikrer at vi venter til stilarket er ferdig lastet (Fjerner rå koder/blaffring)
       const cssPromise = new Promise(resolve => {
-        link.onload = resolve;
-        link.onerror = resolve;
+        let settled = false;
+        const timeout = window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          stylesheetCache.delete(cacheKey);
+          link.remove();
+          console.warn("Stilark lasting tok for lang tid:", href);
+          resolve();
+        }, 3000);
+        link.onload = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeout);
+          resolve();
+        };
+        link.onerror = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeout);
+          stylesheetCache.delete(cacheKey);
+          link.remove();
+          console.error("Kunne ikke laste stilark:", href);
+          resolve();
+        };
       });
       stylePromises.push(cssPromise);
 
       document.head.appendChild(link);
-      stylesheetCache.set(`${route}:${href}`, link);
+      stylesheetCache.set(cacheKey, link);
     }
     activeStyles.push(link);
   }
 
-  for (const style of stylesheetCache.values()) {
-    style.disabled = !activeStyles.includes(style);
-  }
-
-  return Promise.all(stylePromises);
+  return Promise.all(stylePromises).then(() => {
+    for (const style of stylesheetCache.values()) {
+      style.disabled = !activeStyles.includes(style);
+    }
+  });
 }
 
 function createView(route, template, routeKey) {
@@ -157,7 +180,7 @@ function loadScript(scriptInfo, routeKey) {
   const cacheKey = scriptInfo.type === "module"
     ? `${routeKey}:${scriptInfo.type}:${url}`
     : `classic:${url}`;
-  if (loadedScripts.has(cacheKey)) return Promise.resolve();
+  if (loadedScripts.has(cacheKey)) return Promise.resolve(true);
 
   return new Promise(resolve => {
     const script = document.createElement("script");
@@ -165,12 +188,12 @@ function loadScript(scriptInfo, routeKey) {
     script.src = url;
     script.onload = () => {
       loadedScripts.add(cacheKey);
-      resolve();
+      resolve(true);
     };
     script.onerror = () => {
       console.error("Kunne ikke laste side-script:", url);
-      loadedScripts.add(cacheKey);
-      resolve();
+      script.remove();
+      resolve(false);
     };
     document.body.appendChild(script);
   });
@@ -214,6 +237,9 @@ function prefetchRoute(target) {
 }
 
 async function activateView(view, section, navigationId) {
+  await setStyles(templates.get(view.route), view.route);
+  if (navigationId !== latestNavigationId) return;
+
   if (activeView && activeView !== view) {
     activeView.container.querySelectorAll("video").forEach(video => video.pause());
     window.dispatchEvent(new Event("spa:leave"));
@@ -229,27 +255,25 @@ async function activateView(view, section, navigationId) {
     activeView = null;
   }
 
-  // VENT PÅ AT STILENE ER FERDIG LASTET (Forhindrer rå koder / blaffring)
-  await setStyles(templates.get(view.route), view.route);
-  if (navigationId !== latestNavigationId) return;
-
   document.title = view.title;
   document.body.className = view.bodyClass;
   if (view.bodyStyle) document.body.setAttribute("style", view.bodyStyle);
   else document.body.removeAttribute("style");
 
   root.removeAttribute("data-spa-loading");
+  view.container.classList.remove("is-leaving");
   if (view.container.parentElement !== root) {
     root.replaceChildren(view.container);
   }
   activeView = view;
 
   if (!view.initialized) {
+    let scriptsLoaded = true;
     for (const script of view.scripts) {
-      await loadScript(script, view.routeKey);
+      if (!await loadScript(script, view.routeKey)) scriptsLoaded = false;
+      if (navigationId !== latestNavigationId) return;
     }
-    view.initialized = true;
-    if (navigationId !== latestNavigationId) return;
+    view.initialized = scriptsLoaded;
     if (typeof window.initNav === "function") window.initNav();
     // MERK: Fjernet uønsket DOMContentLoaded-utsendelse som krasjet moduler
   }
