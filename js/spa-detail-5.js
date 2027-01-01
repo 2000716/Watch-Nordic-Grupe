@@ -1182,6 +1182,10 @@
   function initInlinePlayerControls() {
     const video = document.getElementById("trailerVideo");
     if (!video) return;
+    video.controls = false;
+    video.setAttribute("controlsList", "nodownload noremoteplayback");
+    video.setAttribute("disablePictureInPicture", "");
+    video.addEventListener("contextmenu", event => event.preventDefault());
 
     const playButton = document.getElementById("inlinePlayPauseBtn");
     const rewindButton = document.getElementById("inlineRewindBtn");
@@ -1240,20 +1244,21 @@
         if (!inlineControls) return;
         clearTimeout(inlineControlsTimer);
         inlineControlsTimer = null;
-        inlineControls.hidden = true;
-        video.controls = true;
         try {
-          if (typeof video.webkitEnterFullscreen === "function") {
+          const fullscreenTarget = document.querySelector(".detail-media-frame");
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else if (typeof fullscreenTarget?.requestFullscreen === "function") {
+            await fullscreenTarget.requestFullscreen();
+          } else if (typeof video.webkitEnterFullscreen === "function") {
             video.webkitEnterFullscreen();
-          } else if (typeof video.requestFullscreen === "function") {
-            await video.requestFullscreen();
           } else {
             throw new Error("Fullskjerm støttes ikke av denne nettleseren.");
           }
         } catch (error) {
           video.controls = false;
           inlineControls.hidden = false;
-          console.warn("Kunne ikke åpne videoen i fullskjerm.", error);
+          console.warn("Kunne ikke åpne fullskjerm.", error);
         }
       });
     }
@@ -1261,18 +1266,21 @@
     const heroEl = document.querySelector(".hero");
     const updateFullscreenState = () => {
       const inlinePlaybackActive = heroEl?.classList.contains("inline-playing") || false;
-      const isFullscreen = inlinePlaybackActive
-        && (document.fullscreenElement === video || video.webkitDisplayingFullscreen === true);
-      video.controls = isFullscreen;
-      if (inlineControls) inlineControls.hidden = !inlinePlaybackActive || isFullscreen;
+      const isFullscreen = inlinePlaybackActive && Boolean(document.fullscreenElement);
+      video.controls = false;
+      if (inlineControls) {
+        inlineControls.hidden = !inlinePlaybackActive;
+        inlineControls.classList.toggle("is-fullscreen", isFullscreen);
+      }
       if (inlinePlaybackActive && !isFullscreen) showInlineControls(!video.paused);
+      if (isFullscreen) showInlineControls(!video.paused);
     };
 
     video.addEventListener("webkitbeginfullscreen", () => {
       clearTimeout(inlineControlsTimer);
       inlineControlsTimer = null;
-      video.controls = true;
-      if (inlineControls) inlineControls.hidden = true;
+      video.controls = false;
+      if (inlineControls) inlineControls.hidden = false;
     });
 
     video.addEventListener("webkitendfullscreen", updateFullscreenState);
