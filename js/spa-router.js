@@ -110,7 +110,7 @@ function navigateWithHero(target, image) {
       left: "0px",
       top: "0px",
       width: "100vw",
-      height: "300px",
+      height: "100dvh",
       borderRadius: "0px"
     }
   ], {
@@ -125,7 +125,7 @@ function navigateWithHero(target, image) {
       left: "0px",
       top: "0px",
       width: "100vw",
-      height: "300px",
+      height: "100dvh",
       borderRadius: "0px"
     });
     animation.cancel();
