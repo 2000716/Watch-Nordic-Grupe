@@ -41,10 +41,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      position: absolute;
+      position: fixed;
       top: 0;
       left: 0;
       z-index: 100;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
     }
 
     .logo-img {
@@ -77,16 +82,24 @@
       text-align: center;
       width: 100%;
       max-width: 1200px;
-      padding: 40px 20px;
-      margin: auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 120px 20px 60px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
     }
 
     h1 {
       font-size: 40px;
       font-weight: 900;
       letter-spacing: 1px;
-      margin-bottom: 60px;
+      margin: 0 0 50px;
       text-shadow: 0 0 15px rgba(0,255,204,0.15);
+      width: 100%;
+      text-align: center;
     }
 
     .profiles {
@@ -95,6 +108,7 @@
       flex-wrap: wrap;
       justify-content: center;
       align-items: flex-start;
+      width: 100%;
     }
 
     .profile {
@@ -437,6 +451,7 @@
 
     @media (max-width: 768px) {
       .top-bar { padding: 15px 20px; }
+      .container { padding: 96px 20px 40px; }
       h1 { font-size: 30px; margin-bottom: 40px; }
       .profiles { gap: 30px; }
       .profile { width: 130px; }
