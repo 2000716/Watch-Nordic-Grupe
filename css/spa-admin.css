@@ -431,6 +431,15 @@
 .gallery-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .gallery-form-actions button { margin: 0; }
 .gallery-list-card > .management-list { max-height: 680px; overflow-y: auto; }
+.profile-choice-list-item { align-items: center; }
+.profile-choice-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.profile-choice-identity img { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; background: #050F11; }
+.profile-choice-identity .profile-choice-logo { width: 64px; height: 36px; border-radius: 0; object-fit: contain; }
+.profile-choice-details { display: grid; gap: 4px; min-width: 0; }
+.profile-choice-details strong { overflow-wrap: anywhere; }
+.profile-choice-color { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 12px; }
+.profile-choice-color::before { width: 12px; height: 12px; border-radius: 50%; background: var(--profile-choice-color); content: ""; }
+.profile-choice-list-item button[data-edit-profile-choice] { background: #173338; color: var(--text-main); }
 .content-setting-cell { min-width: 150px; }
 .admin-switch { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--text-main); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .admin-switch input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }

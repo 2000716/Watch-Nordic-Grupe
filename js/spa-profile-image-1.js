@@ -1,27 +1,11 @@
 
 import { auth, db } from "../firebase-oppsett.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { PROFILE_COLOR_PALETTE } from "./profile-choice-config.js";
 
 const urlParams = new URLSearchParams(window.location.search);
 const aktivProfilIndex = parseInt(urlParams.get('index')) || 0;
-
-const alleProfiler = [
-  { 
-    url: 'https://res.cloudinary.com/ocv4zhpk/image/upload/v1785856037/Muffins_profil_100_k1qd4h.png', 
-    navn: "Detektiv Muffins", 
-    erPng: false, 
-    farge: '#e9c46a',
-    logoUrl: 'https://res.cloudinary.com/ocv4zhpk/image/upload/v1785856037/Muffisn_logo_22_edited_edited_zsxu4r.png'
-  },
-  { 
-    url: 'https://res.cloudinary.com/ocv4zhpk/image/upload/v1785856036/Marshmellows_edited_omilcb.png', 
-    navn: "Herr Marshmellows", 
-    erPng: false, 
-    farge: '#46cee3',
-    logoUrl: 'https://res.cloudinary.com/ocv4zhpk/image/upload/v1785856037/Muffisn_logo_22_edited_edited_zsxu4r.png'
-  }
-];
 
 const sporEl = document.getElementById('karusell-spor');
 const viewportEl = document.getElementById('viewport');
@@ -30,8 +14,19 @@ const pilHoyre = document.getElementById('pil-hoyre');
 
 let scrollPosisjon = 0;
 let valgtBilde = null;
+let valgtProfilvalg = null;
+let profilvalg = [];
 let profiler = [];
 let docRef = null;
+
+function erTryggBildeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
 
 // Les inn cache med en gang for å forhindre layout-hopp
 const cachedProfiles = localStorage.getItem("watch_nordic_profiles_cache");
@@ -40,21 +35,31 @@ if (cachedProfiles) {
     profiler = JSON.parse(cachedProfiles);
     if (profiler[aktivProfilIndex]) {
       valgtBilde = profiler[aktivProfilIndex].bilde || null;
+      valgtProfilvalg = {
+        id: profiler[aktivProfilIndex].profilvalgId || "",
+        bilde: profiler[aktivProfilIndex].bilde || "",
+        logoUrl: profiler[aktivProfilIndex].logoUrl || "",
+        farge: profiler[aktivProfilIndex].farge || ""
+      };
     }
   } catch (e) {
     console.error("Feil ved lesing av cache:", e);
   }
 }
 
-byggKarusell();
-
 function byggKarusell() {
   sporEl.innerHTML = "";
 
-  alleProfiler.forEach(item => {
+  if (profilvalg.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "Ingen profilbilder er lagt til ennå. Kontakt administratoren.";
+    sporEl.appendChild(empty);
+  }
+
+  profilvalg.forEach(item => {
     const avatarItem = document.createElement('div');
     avatarItem.className = 'avatar-item';
-    avatarItem.dataset.url = item.url;
+    avatarItem.dataset.id = item.id;
     
     if (item.farge) {
       avatarItem.style.setProperty('--active-color', item.farge);
@@ -71,9 +76,9 @@ function byggKarusell() {
     badge.innerHTML = '<i class="fa-solid fa-check"></i>';
 
     const img = document.createElement('img');
-    img.src = item.url;
+    img.src = item.bilde;
     img.alt = item.navn;
-    img.className = `avatar-bilde ${item.erPng ? 'png-karakter' : ''}`;
+    img.className = 'avatar-bilde';
 
     wrap.appendChild(bg);
     wrap.appendChild(badge);
@@ -100,7 +105,8 @@ function byggKarusell() {
     avatarItem.appendChild(navnEl);
 
     avatarItem.addEventListener('click', () => {
-      valgtBilde = item.url;
+      valgtProfilvalg = item;
+      valgtBilde = item.bilde;
       oppdaterValgMarkering();
     });
 
@@ -129,7 +135,7 @@ function fokuserePaaValgtProfil() {
   if (!valgtBilde) return;
 
   const kortListe = Array.from(sporEl.querySelectorAll('.avatar-item'));
-  const valgtIndex = kortListe.findIndex(el => el.dataset.url === valgtBilde);
+  const valgtIndex = kortListe.findIndex(el => el.dataset.id === valgtProfilvalg?.id);
 
   if (valgtIndex !== -1) {
     const kort = kortListe[0];
@@ -181,7 +187,7 @@ function oppdaterPilSynlighet() {
 
 function oppdaterValgMarkering() {
   document.querySelectorAll('.avatar-item').forEach(el => {
-    const isSelected = el.dataset.url === valgtBilde;
+    const isSelected = el.dataset.id === valgtProfilvalg?.id;
     el.classList.toggle('selected', isSelected);
   });
 }
@@ -209,10 +215,24 @@ window.addEventListener('resize', () => {
   fokuserePaaValgtProfil();
 });
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   if (user) {
     docRef = doc(db, "users", user.uid);
-    hentProfilbildeFraDb();
+    try {
+      const optionsSnapshot = await getDocs(collection(db, "profilvalg"));
+      profilvalg = optionsSnapshot.docs
+        .map(item => ({ id: item.id, ...item.data() }))
+        .filter(item => typeof item.navn === "string" && item.navn.trim()
+          && erTryggBildeUrl(item.bilde)
+          && PROFILE_COLOR_PALETTE.some(color => color.value === item.farge)
+          && (!item.logoUrl || erTryggBildeUrl(item.logoUrl)))
+        .sort((a, b) => a.navn.localeCompare(b.navn, "no"));
+      await hentProfilbildeFraDb();
+      byggKarusell();
+    } catch (error) {
+      console.error("Kunne ikke laste profilvalg:", error);
+      sporEl.textContent = "Kunne ikke laste profilbilder. Prøv igjen senere.";
+    }
   } else {
     window.spaNavigate("Innlogging.html");
   }
@@ -225,7 +245,11 @@ async function hentProfilbildeFraDb() {
       profiler = docSnap.data().profiler || [];
       localStorage.setItem("watch_nordic_profiles_cache", JSON.stringify(profiler));
       if (profiler[aktivProfilIndex]) {
-        valgtBilde = profiler[aktivProfilIndex].bilde || null;
+        const activeProfile = profiler[aktivProfilIndex];
+        valgtBilde = activeProfile.bilde || null;
+        valgtProfilvalg = profilvalg.find(item => item.id === activeProfile.profilvalgId)
+          || profilvalg.find(item => item.bilde === activeProfile.bilde)
+          || null;
         oppdaterValgMarkering();
         fokuserePaaValgtProfil();
       }
@@ -236,12 +260,16 @@ async function hentProfilbildeFraDb() {
 }
 
 async function tilbakeTilKonto() {
-  if (profiler[aktivProfilIndex] && valgtBilde) {
-    profiler[aktivProfilIndex].bilde = valgtBilde;
+  if (profiler[aktivProfilIndex] && valgtProfilvalg) {
+    profiler[aktivProfilIndex].bilde = valgtProfilvalg.bilde;
+    profiler[aktivProfilIndex].logoUrl = valgtProfilvalg.logoUrl || "";
+    profiler[aktivProfilIndex].farge = valgtProfilvalg.farge;
+    profiler[aktivProfilIndex].profilvalgId = valgtProfilvalg.id;
     localStorage.setItem("watch_nordic_profiles_cache", JSON.stringify(profiler));
 
     if (localStorage.getItem("aktivProfilIndex") === String(aktivProfilIndex)) {
-      localStorage.setItem("profilbilde", valgtBilde);
+      localStorage.setItem("profilbilde", valgtProfilvalg.bilde);
+      localStorage.setItem("profilfarge", valgtProfilvalg.farge);
     }
 
     if (docRef) {
@@ -249,6 +277,8 @@ async function tilbakeTilKonto() {
         await setDoc(docRef, { profiler: profiler }, { merge: true });
       } catch (err) {
         console.error("Feil ved lagring til Firestore:", err);
+        alert("Kunne ikke lagre profilvalget. Kontroller tilkoblingen og prøv igjen.");
+        return;
       }
     }
   }

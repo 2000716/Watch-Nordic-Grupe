@@ -41,6 +41,7 @@
                 <button id="tabBtnFilmer" data-spa-click="spa-handler-admin-6"><i class="fas fa-film"></i> Filmliste</button>
                 <button id="tabBtnSerier" data-spa-click="spa-handler-admin-7"><i class="fas fa-tv"></i> Serieliste</button>
                 <button id="tabBtnGallerier" data-spa-click="spa-handler-admin-20"><i class="fas fa-images"></i> Gallerier</button>
+                <button id="tabBtnProfilvalg" data-spa-click="spa-handler-admin-21"><i class="fas fa-user-astronaut"></i> Profilvalg</button>
                 <button id="tabBtnOppsett" data-spa-click="spa-handler-admin-14"><i class="fas fa-layer-group"></i> Kategorier & sider</button>
                 <button id="tabBtnLeggTil" data-spa-click="spa-handler-admin-8"><i class="fas fa-plus-circle"></i> Legg til Film / Serie</button>
             </div>
@@ -118,6 +119,38 @@
                         </thead>
                         <tbody id="serieTableBody"></tbody>
                     </table>
+                </div>
+            </div>
+
+            <div id="tabProfilvalg" class="tab-content hidden">
+                <div class="gallery-admin-heading">
+                    <div>
+                        <h2>Profilvalg</h2>
+                        <p>Legg til profilbilder og logoer som brukerne kan velge. Bruk en bilde-URL og velg en profilfarge fra Watch Nordic-paletten.</p>
+                    </div>
+                </div>
+                <div class="gallery-admin-layout">
+                    <section class="management-card gallery-editor-card">
+                        <h3 id="profileChoiceFormHeading">Legg til profilvalg</h3>
+                        <form id="profileChoiceForm">
+                            <label for="profileChoiceName">Navn</label>
+                            <input id="profileChoiceName" type="text" maxlength="60" placeholder="For eksempel: Detektiv Muffins" required>
+                            <label for="profileChoiceImage">Profilbilde-URL</label>
+                            <input id="profileChoiceImage" type="url" placeholder="https://..." required>
+                            <label for="profileChoiceLogo">Logo-URL (valgfritt)</label>
+                            <input id="profileChoiceLogo" type="url" placeholder="https://...">
+                            <label for="profileChoiceColor">Profilfarge</label>
+                            <select id="profileChoiceColor" required></select>
+                            <div class="gallery-form-actions">
+                                <button id="saveProfileChoiceBtn" type="submit"><i class="fas fa-plus"></i> Legg til profilvalg</button>
+                                <button id="cancelProfileChoiceEditBtn" type="button" class="hidden back-btn">Avbryt redigering</button>
+                            </div>
+                        </form>
+                    </section>
+                    <section class="management-card gallery-list-card">
+                        <h3>Profilvalg på plattformen</h3>
+                        <div id="profileChoiceList" class="management-list"></div>
+                    </section>
                 </div>
             </div>
 

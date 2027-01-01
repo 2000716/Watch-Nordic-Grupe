@@ -49,5 +49,8 @@ export default {
   },
   "spa-handler-admin-20"(event) {
     window.byttTab("gallerier");
+  },
+  "spa-handler-admin-21"(event) {
+    window.byttTab("profilvalg");
   }
 };

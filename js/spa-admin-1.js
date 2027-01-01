@@ -1,7 +1,8 @@
 
     import { db, auth } from "../firebase-oppsett.js";
     import { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-    import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { addDoc, collection, getDocs, doc, getDoc, setDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { PROFILE_COLOR_PALETTE } from "./profile-choice-config.js";
 
     let tmdbSearchController = null;
     let archiveSearchController = null;
@@ -10,6 +11,8 @@
     let adminSerier = [];
     let redigererGalleriId = null;
     let gallerietsInnhold = [];
+    let redigererProfilvalgId = null;
+    let profilvalg = [];
 
     // Hjelpefunksjon for å unngå XSS-injeksjoner i innerHTML
     function escapeHtml(str) {
@@ -37,6 +40,161 @@
         errorMsg.textContent = tekst;
         errorMsg.style.display = "block";
     }
+
+    const profileChoiceColorSelect = document.getElementById("profileChoiceColor");
+    PROFILE_COLOR_PALETTE.forEach(color => {
+        const option = document.createElement("option");
+        option.value = color.value;
+        option.textContent = `${color.name} (${color.value})`;
+        profileChoiceColorSelect?.appendChild(option);
+    });
+
+    function gyldigBildeUrl(value) {
+        try {
+            const url = new URL(value);
+            return url.protocol === "https:" || url.origin === window.location.origin;
+        } catch {
+            return false;
+        }
+    }
+
+    function visProfilvalg() {
+        const list = document.getElementById("profileChoiceList");
+        if (!list) return;
+        list.replaceChildren();
+
+        profilvalg.forEach(item => {
+            const row = document.createElement("div");
+            row.className = "management-list-item profile-choice-list-item";
+            const identity = document.createElement("div");
+            identity.className = "profile-choice-identity";
+            const image = document.createElement("img");
+            image.src = item.bilde;
+            image.alt = "";
+            identity.appendChild(image);
+            if (item.logoUrl) {
+                const logo = document.createElement("img");
+                logo.className = "profile-choice-logo";
+                logo.src = item.logoUrl;
+                logo.alt = "Logo";
+                identity.appendChild(logo);
+            }
+
+            const details = document.createElement("div");
+            details.className = "profile-choice-details";
+            const name = document.createElement("strong");
+            name.textContent = item.navn;
+            const color = document.createElement("span");
+            color.className = "profile-choice-color";
+            color.style.setProperty("--profile-choice-color", item.farge);
+            color.textContent = item.farge;
+            details.append(name, color);
+            identity.appendChild(details);
+
+            const actions = document.createElement("span");
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.dataset.editProfileChoice = item.id;
+            edit.textContent = "Rediger";
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.dataset.deleteProfileChoice = item.id;
+            remove.textContent = "Slett";
+            actions.append(edit, remove);
+            row.append(identity, actions);
+            list.appendChild(row);
+        });
+
+        if (profilvalg.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Ingen profilvalg er lagt til ennå.";
+            list.appendChild(empty);
+        }
+    }
+
+    async function lastInnProfilvalg() {
+        const snapshot = await getDocs(collection(db, "profilvalg"));
+        profilvalg = snapshot.docs
+            .map(item => ({ id: item.id, ...item.data() }))
+            .filter(item => typeof item.navn === "string" && item.navn.trim() && gyldigBildeUrl(item.bilde)
+                && PROFILE_COLOR_PALETTE.some(color => color.value === item.farge)
+                && (!item.logoUrl || gyldigBildeUrl(item.logoUrl)))
+            .sort((a, b) => a.navn.localeCompare(b.navn, "no"));
+        visProfilvalg();
+    }
+
+    function nullstillProfilvalgskjema() {
+        redigererProfilvalgId = null;
+        document.getElementById("profileChoiceForm")?.reset();
+        document.getElementById("profileChoiceColor").value = PROFILE_COLOR_PALETTE[0].value;
+        document.getElementById("profileChoiceFormHeading").textContent = "Legg til profilvalg";
+        const saveButton = document.getElementById("saveProfileChoiceBtn");
+        saveButton.innerHTML = '<i class="fas fa-plus"></i> Legg til profilvalg';
+        document.getElementById("cancelProfileChoiceEditBtn").classList.add("hidden");
+    }
+
+    async function lagreProfilvalg(event) {
+        event.preventDefault();
+        const navn = document.getElementById("profileChoiceName").value.trim();
+        const bilde = document.getElementById("profileChoiceImage").value.trim();
+        const logoUrl = document.getElementById("profileChoiceLogo").value.trim();
+        const farge = document.getElementById("profileChoiceColor").value;
+        if (!navn || !gyldigBildeUrl(bilde) || (logoUrl && !gyldigBildeUrl(logoUrl))
+            || !PROFILE_COLOR_PALETTE.some(color => color.value === farge)) {
+            visMelding("Fyll inn et navn, gyldige bilde-URL-er og en farge fra paletten.", "error");
+            return;
+        }
+
+        try {
+            const data = { navn, bilde, logoUrl, farge };
+            let id = redigererProfilvalgId;
+            if (id) {
+                await setDoc(doc(db, "profilvalg", id), data, { merge: true });
+            } else {
+                id = (await addDoc(collection(db, "profilvalg"), data)).id;
+            }
+            profilvalg = [...profilvalg.filter(item => item.id !== id), { id, ...data }]
+                .sort((a, b) => a.navn.localeCompare(b.navn, "no"));
+            visProfilvalg();
+            nullstillProfilvalgskjema();
+            visMelding("Profilvalget ble lagret.", "success");
+        } catch (err) {
+            console.error("Kunne ikke lagre profilvalg:", err);
+            visMelding("Kunne ikke lagre profilvalget: " + err.message, "error");
+        }
+    }
+
+    document.getElementById("profileChoiceForm")?.addEventListener("submit", lagreProfilvalg);
+    document.getElementById("cancelProfileChoiceEditBtn")?.addEventListener("click", nullstillProfilvalgskjema);
+    document.getElementById("profileChoiceList")?.addEventListener("click", async event => {
+        const editButton = event.target.closest("[data-edit-profile-choice]");
+        if (editButton) {
+            const item = profilvalg.find(choice => choice.id === editButton.dataset.editProfileChoice);
+            if (!item) return;
+            redigererProfilvalgId = item.id;
+            document.getElementById("profileChoiceName").value = item.navn;
+            document.getElementById("profileChoiceImage").value = item.bilde;
+            document.getElementById("profileChoiceLogo").value = item.logoUrl || "";
+            document.getElementById("profileChoiceColor").value = item.farge;
+            document.getElementById("profileChoiceFormHeading").textContent = "Rediger profilvalg";
+            document.getElementById("saveProfileChoiceBtn").innerHTML = '<i class="fas fa-save"></i> Lagre endringer';
+            document.getElementById("cancelProfileChoiceEditBtn").classList.remove("hidden");
+            return;
+        }
+
+        const deleteButton = event.target.closest("[data-delete-profile-choice]");
+        if (!deleteButton || !confirm("Vil du slette dette profilvalget?")) return;
+        try {
+            await deleteDoc(doc(db, "profilvalg", deleteButton.dataset.deleteProfileChoice));
+            profilvalg = profilvalg.filter(item => item.id !== deleteButton.dataset.deleteProfileChoice);
+            visProfilvalg();
+            if (redigererProfilvalgId === deleteButton.dataset.deleteProfileChoice) nullstillProfilvalgskjema();
+            visMelding("Profilvalget ble slettet.", "success");
+        } catch (err) {
+            console.error("Kunne ikke slette profilvalg:", err);
+            visMelding("Kunne ikke slette profilvalget: " + err.message, "error");
+        }
+    });
 
     // --- AUTOMATISK INNSJEKKING VED OPPDATERING (PERSISTENS) ---
     onAuthStateChanged(auth, async (user) => {
@@ -117,7 +275,7 @@
     });
 
     window.byttTab = function(tab) {
-        const tabs = ['oversikt', 'filmer', 'serier', 'gallerier', 'oppsett', 'leggTil'];
+        const tabs = ['oversikt', 'filmer', 'serier', 'gallerier', 'profilvalg', 'oppsett', 'leggTil'];
         tabs.forEach(t => {
             const contentEl = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`);
             const btnEl = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
@@ -134,6 +292,10 @@
             nullstillSkjema();
         }
         if (tab === 'oppsett' || tab === 'gallerier') lastInnKataloger(adminFilmer, adminSerier);
+        if (tab === 'profilvalg') lastInnProfilvalg().catch(err => {
+            console.error("Kunne ikke laste profilvalg:", err);
+            visMelding("Kunne ikke laste profilvalg: " + err.message, "error");
+        });
     }
 
     window.byttInnholdsType = function() {
@@ -850,6 +1012,7 @@
 
         document.getElementById("statInnlogget").textContent = aktiveSiste24t;
         oppdaterSoyleDiagram(dagerTeller);
+        await lastInnProfilvalg();
     }
 
     function oppdaterSoyleDiagram(dagerTeller) {
