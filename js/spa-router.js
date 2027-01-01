@@ -1,4 +1,5 @@
 import inlineHandlers from "./spa-inline-handlers.js";
+import { addLanguageSwitchers, setPageTitle } from "./language.js";
 
 const root = document.getElementById("spa-root");
 const templates = new Map(
@@ -286,7 +287,7 @@ async function activateView(view, section, navigationId) {
     activeView = null;
   }
 
-  document.title = view.title;
+  setPageTitle(view.title);
   document.body.className = view.bodyClass;
   if (view.bodyStyle) document.body.setAttribute("style", view.bodyStyle);
   else document.body.removeAttribute("style");
@@ -297,6 +298,7 @@ async function activateView(view, section, navigationId) {
     root.replaceChildren(view.container);
   }
   activeView = view;
+  addLanguageSwitchers(view.container);
 
   if (!view.initialized) {
     let scriptsLoaded = true;

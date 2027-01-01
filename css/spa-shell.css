@@ -39,3 +39,35 @@ body {
     transition: none;
   }
 }
+
+.footer-language {
+  width: min(100%, 240px);
+  align-self: flex-start;
+  margin: 0 0 18px;
+}
+
+.footer-language select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 42px 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 15px center;
+}
+
+.footer-language select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.footer-language option {
+  color: #111;
+}

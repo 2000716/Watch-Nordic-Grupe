@@ -1,5 +1,6 @@
 
   import { auth, db } from "../firebase-oppsett.js";
+  import { setPageTitle } from "./language.js";
   import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
   import { doc, getDoc, setDoc, collection, query, limit, getDocs } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
@@ -264,7 +265,7 @@
     inlineControls = document.getElementById("inlinePlayerControls");
     inlineVideoLoader = document.getElementById("inlineVideoLoader");
 
-    document.title = data.tittel ? `${data.tittel} - Watch Nordic` : "Watch Nordic";
+    setPageTitle(data.tittel ? `${data.tittel} - Watch Nordic` : "Watch Nordic");
 
     oppdaterBakgrunnsBilde();
     
@@ -444,11 +445,12 @@
 
     // Tilgjengelighet
     const availabilityEl = document.getElementById("availabilityInfo");
+    const dateLocale = document.documentElement.lang === "en" ? "en-GB" : "no-NO";
     if (erUpublisert && availabilityEl) {
       if (data.publisert === false) {
         availabilityEl.textContent = "Ikke tilgjengelig";
       } else if (data.publishDate) {
-        const pubDato = new Date(data.publishDate).toLocaleDateString("no-NO", { year: "numeric", month: "short", day: "numeric" });
+        const pubDato = new Date(data.publishDate).toLocaleDateString(dateLocale, { year: "numeric", month: "short", day: "numeric" });
         availabilityEl.textContent = `Kommer den ${pubDato}`;
       }
     } else if (data.expireDate && availabilityEl) {
@@ -457,7 +459,7 @@
       if (diff > 365 * 24 * 60 * 60 * 1000) {
         availabilityEl.textContent = "Tilgjengelig lenger enn ett år";
       } else if (diff > 0) {
-        const datoFormatert = expire.toLocaleDateString("no-NO", { year: "numeric", month: "short", day: "numeric" });
+        const datoFormatert = expire.toLocaleDateString(dateLocale, { year: "numeric", month: "short", day: "numeric" });
         availabilityEl.textContent = `Tilgjengelig til: ${datoFormatert}`;
       }
     }
@@ -1417,7 +1419,7 @@
       thumbDiv.appendChild(img);
 
       if (erLåst) {
-        const dato = new Date(ep.publishDate).toLocaleDateString("no-NO", { day: "numeric", month: "short" });
+        const dato = new Date(ep.publishDate).toLocaleDateString(document.documentElement.lang === "en" ? "en-GB" : "no-NO", { day: "numeric", month: "short" });
         const lockOverlay = document.createElement("div");
         lockOverlay.className = "lock-overlay";
 
