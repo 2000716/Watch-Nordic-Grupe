@@ -376,6 +376,14 @@
 
     document.body.classList.add("loaded");
     hideDetailLoader();
+
+    const detailParams = new URLSearchParams(window.location.search);
+    if (window.innerWidth <= 767 && detailParams.get("autoPlayInline") === "1") {
+      startInlinePlayback();
+      const currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.delete("autoPlayInline");
+      window.history.replaceState(window.history.state, "", currentUrl.href);
+    }
   }
 
   /* ==========================================
@@ -591,6 +599,11 @@
   async function handterWatchClick() {
     if (erUpublisert || erUtgått || watchBtn.disabled) return;
 
+    if (window.innerWidth <= 767) {
+      startInlinePlayback();
+      return;
+    }
+
     status = "påbegynt";
     oppdaterWatchKnapp();
     lagreProfilDataTilSkyen();
@@ -633,8 +646,26 @@
     return Number.isFinite(tidspunkt) ? tidspunkt : 0;
   }
 
-  function getInlineEpisode() {
+  function getInlineEpisode(requestedSelection = null) {
     const sesonger = data.sesonger || {};
+    const params = new URLSearchParams(window.location.search);
+    const requestedSeason = requestedSelection?.sesong || params.get("resumeSeason");
+    const requestedEpisode = requestedSelection?.episode || params.get("resumeEpisode");
+    if (requestedSeason && requestedEpisode) {
+      const episode = sesonger[requestedSeason]?.episoder?.[requestedEpisode];
+      const videoUrl = episode?.videoUrl || episode?.video || episode?.src || "";
+      if (erTryggUrl(videoUrl)) {
+        return {
+          sesong: requestedSeason,
+          episode: requestedEpisode,
+          videoUrl,
+          subtitleUrl: episode.subtitleUrl || "",
+          progress: getActiveProfile()?.fremdrift?.[`serie-${navn}-s${requestedSeason}-e${requestedEpisode}`]
+        };
+      }
+      return null;
+    }
+
     const progressEntries = Object.values(getActiveProfile()?.fremdrift || {})
       .filter(progress => progress
         && typeof progress === "object"
@@ -698,6 +729,14 @@
     return null;
   }
 
+  function setInlineEpisodeSelection(season, episode) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("resumeSeason", String(season));
+    url.searchParams.set("resumeEpisode", String(episode));
+    url.searchParams.delete("autoPlayInline");
+    window.history.replaceState(window.history.state, "", url.href);
+  }
+
   function getInlineVideoUrl() {
     if (!data) return "";
     if (type === "serie") return getInlineEpisode()?.videoUrl || "";
@@ -756,10 +795,10 @@
     if (restoreFocus) mobileTrailerBtn?.focus();
   }
 
-  async function startInlinePlayback() {
+  async function startInlinePlayback(requestedSelection = null) {
     if (!mobilePlayBtn || mobilePlayBtn.disabled || erUtilgjengelig) return;
 
-    const inlineEpisode = type === "serie" ? getInlineEpisode() : null;
+    const inlineEpisode = type === "serie" ? getInlineEpisode(requestedSelection) : null;
     const videoUrl = inlineEpisode?.videoUrl || getInlineVideoUrl();
     const trailerVideo = document.getElementById("trailerVideo");
     const heroEl = document.querySelector(".hero");
@@ -1281,6 +1320,11 @@
       if (!erLåst) {
         epCard.addEventListener("click", () => {
           localStorage.setItem(`${navn}-siste-episode`, JSON.stringify({ sesong: sesongNr, episode: epNr }));
+          if (window.innerWidth <= 767) {
+            setInlineEpisodeSelection(sesongNr, epNr);
+            startInlinePlayback({ sesong: sesongNr, episode: epNr });
+            return;
+          }
           const returUrl = encodeURIComponent(window.location.href);
           window.spaNavigate(`./film-mal.html?navn=${encodeURIComponent(navn)}&sesong=${encodeURIComponent(sesongNr)}&episode=${encodeURIComponent(epNr)}&returUrl=${returUrl}`);
         });

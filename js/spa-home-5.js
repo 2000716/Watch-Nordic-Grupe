@@ -916,10 +916,17 @@ function renderContinueWatching() {
           spillType = "film";
         }
       } else if (filmId.startsWith("serie-")) {
-        const deler = filmId.split("-"); 
-        urlParamNavn = deler[1];
-        sesongNr = deler[2] ? deler[2].replace("s", "") : "1";
-        episodeNr = deler[3] ? deler[3].replace("e", "") : "1";
+        const serieMatch = filmId.match(/^serie-(.+)-s(\d+)-e(\d+)$/);
+        if (serieMatch) {
+          urlParamNavn = serieMatch[1];
+          sesongNr = serieMatch[2];
+          episodeNr = serieMatch[3];
+        } else {
+          const deler = filmId.split("-");
+          urlParamNavn = deler[1];
+          sesongNr = deler[2] ? deler[2].replace("s", "") : "1";
+          episodeNr = deler[3] ? deler[3].replace("e", "") : "1";
+        }
 
         if (serier[urlParamNavn]) {
           metadataMatch = serier[urlParamNavn];
@@ -936,9 +943,13 @@ function renderContinueWatching() {
 
       fantInnhold = true;
 
-      const hrefUrl = spillType === "serie"
+      const bigPlayerHref = spillType === "serie"
         ? `film-mal.html?navn=${encodeURIComponent(urlParamNavn)}&sesong=${encodeURIComponent(sesongNr)}&episode=${encodeURIComponent(episodeNr)}&returUrl=${encodeURIComponent("Hovedside.html")}`
         : `film-mal.html?navn=${encodeURIComponent(urlParamNavn)}&returUrl=${encodeURIComponent("Hovedside.html")}`;
+      const detailPlayerHref = spillType === "serie"
+        ? `film.html?navn=${encodeURIComponent(urlParamNavn)}&autoPlayInline=1&resumeSeason=${encodeURIComponent(sesongNr)}&resumeEpisode=${encodeURIComponent(episodeNr)}`
+        : `film.html?navn=${encodeURIComponent(urlParamNavn)}&autoPlayInline=1`;
+      const hrefUrl = window.innerWidth <= 767 ? detailPlayerHref : bigPlayerHref;
 
       let bildeKilde = metadataMatch.poster || metadataMatch.bilde || "";
       if (spillType === "serie" && metadataMatch.sesonger && metadataMatch.sesonger[sesongNr]) {
