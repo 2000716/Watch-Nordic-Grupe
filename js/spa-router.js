@@ -36,6 +36,14 @@ const routeByFile = new Map([
 
 let activeView = null;
 let latestNavigationId = 0;
+let pendingSectionScroll = null;
+
+window.addEventListener("spa:home-rendered", () => {
+  if (!pendingSectionScroll) return;
+  const scroll = pendingSectionScroll;
+  pendingSectionScroll = null;
+  scroll();
+});
 
 function getViewCacheKey(route, params) {
   const query = params.toString();
@@ -77,13 +85,16 @@ function resolveTarget(target) {
   const fileName = decodeURIComponent(url.pathname.split("/").pop());
   const file = fileName.toLowerCase();
   if (fileName === "Film.html") {
-    return { route: "home", params: new URLSearchParams(url.search), url, section: "alle-filmer-seksjon" };
+    return { route: "home", params: new URLSearchParams(url.search), url, section: "managed-gallery:filmer" };
   }
   const route = routeByFile.get(file);
   if (!route) return null;
 
-  if (["serier.html", "nyheter.html"].includes(file)) {
-    return { route, params: new URLSearchParams(url.search), url, section: file === "serier.html" ? "serier-seksjon" : "dokumentar-seksjon" };
+  if (file === "serier.html") {
+    return { route, params: new URLSearchParams(url.search), url, section: "managed-gallery:serier" };
+  }
+  if (file === "nyheter.html") {
+    return { route, params: new URLSearchParams(url.search), url, section: "managed-gallery:alle" };
   }
 
   return { route, params: new URLSearchParams(url.search), url };
@@ -284,9 +295,24 @@ async function activateView(view, section, navigationId) {
     detail: { route: view.route, params: new URLSearchParams(window.location.search) }
   }));
 
-  if (section) {
+  if (section?.startsWith("managed-gallery:")) {
+    const scrollToGallery = () => {
+      if (navigationId !== latestNavigationId) return true;
+      const requestedType = section.slice("managed-gallery:".length);
+      const galleries = Array.from(document.querySelectorAll(".managed-gallery-section"));
+      const target = galleries.find(item => item.dataset.galleryType === requestedType)
+        || galleries.find(item => item.dataset.galleryType === "alle");
+      if (!target) return false;
+      target.scrollIntoView();
+      return true;
+    };
+    requestAnimationFrame(() => {
+      if (!scrollToGallery()) pendingSectionScroll = scrollToGallery;
+    });
+  } else if (section) {
     requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView());
   } else {
+    pendingSectionScroll = null;
     window.scrollTo(0, 0);
   }
 }
@@ -306,6 +332,7 @@ async function render(route, params = new URLSearchParams(), section) {
   }
 
   const navigationId = ++latestNavigationId;
+  pendingSectionScroll = null;
   await activateView(view, section, navigationId);
 }
 

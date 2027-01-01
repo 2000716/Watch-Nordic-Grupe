@@ -46,34 +46,29 @@
 
             <!-- TAB 1: OVERSIKT & STATISTIKK -->
             <div id="tabOversikt" class="tab-content">
-                <h2>Nøkkeltall</h2>
+                <div class="spa-inline-admin-11">
+                    <h2>Nøkkeltall</h2>
+                    <button id="refreshAdminDataBtn" type="button"><i class="fas fa-rotate"></i> Oppdater data</button>
+                </div>
                 <div class="stats-grid">
                     <div class="stat-card">
                         <span class="stat-title">Antall abonnenter</span>
-                        <span class="stat-value" id="statAbonnenter">14 250</span>
+                        <span class="stat-value" id="statAbonnenter">–</span>
                     </div>
                     <div class="stat-card">
-                        <span class="stat-title">Innlogget nå (Siste 24t)</span>
-                        <span class="stat-value" id="statInnlogget">1 890</span>
+                        <span class="stat-title">Aktive siste 24 timer</span>
+                        <span class="stat-value" id="statInnlogget">–</span>
                     </div>
                     <div class="stat-card">
                         <span class="stat-title">Totalt innhold</span>
-                        <span class="stat-value" id="statTotaltInnhold">542</span>
+                        <span class="stat-value" id="statTotaltInnhold">–</span>
                     </div>
                 </div>
 
                 <div class="chart-section">
-                    <h3>Aktivitet / Besøkende per dag</h3>
-                    <p>Viser faktiske unike innlogginger siste uke</p>
-                    <div class="chart-bars" id="chartBarsContainer">
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-4"></div><span class="chart-label">Man</span></div>
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-5"></div><span class="chart-label">Tir</span></div>
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-6"></div><span class="chart-label">Ons</span></div>
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-7"></div><span class="chart-label">Tor</span></div>
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-8"></div><span class="chart-label">Fre</span></div>
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-9"></div><span class="chart-label">Lør</span></div>
-                        <div class="chart-bar-wrap"><div class="chart-bar spa-inline-admin-10"></div><span class="chart-label">Søn</span></div>
-                    </div>
+                    <h3>Aktive brukere per ukedag</h3>
+                    <p>Fordeling av sist registrerte aktivitet de siste sju dagene</p>
+                    <div class="chart-bars" id="chartBarsContainer"></div>
                 </div>
             </div>
 
@@ -133,7 +128,7 @@
 
             <div id="tabOppsett" class="tab-content hidden">
                 <h2>Plattforminnhold</h2>
-                <p>Opprett sjangere, automatiske filmgallerier og menysider uten å endre HTML-koden.</p>
+                <p>Administrer katalogen, velg nøyaktig hvilke titler som vises i galleriene, og bestem rekkefølgen direkte her.</p>
 
                 <div class="management-grid">
                     <section class="management-card">
@@ -148,17 +143,21 @@
                         <h3>Legg til galleri</h3>
                         <label for="galleryTitle">Navn på galleriet</label>
                         <input id="galleryTitle" type="text" placeholder="For eksempel: Nordisk krim">
-                        <label for="galleryGenre">Vis sjanger</label>
-                        <select id="galleryGenre"><option value="">Velg sjanger</option></select>
                         <label for="galleryType">Innholdstype</label>
                         <select id="galleryType">
                             <option value="alle">Filmer og serier</option>
                             <option value="filmer">Kun filmer</option>
                             <option value="serier">Kun serier</option>
                         </select>
-                        <label for="galleryLimit">Maksimalt antall titler (1–50)</label>
-                        <input id="galleryLimit" type="number" min="1" max="50" value="20">
-                        <button type="button" data-spa-click="spa-handler-admin-16"><i class="fas fa-plus"></i> Opprett galleri</button>
+                        <label for="galleryOrder">Rekkefølge på forsiden</label>
+                        <input id="galleryOrder" type="number" min="0" step="1" value="0">
+                        <label for="galleryItemSelect">Legg til film eller serie</label>
+                        <select id="galleryItemSelect"><option value="">Velg en tittel</option></select>
+                        <button id="addGalleryItemBtn" type="button"><i class="fas fa-plus"></i> Legg til tittel</button>
+                        <p>Bruk pilene for å endre rekkefølgen på titlene i galleriet.</p>
+                        <div id="galleryItemsEditor" class="management-list"></div>
+                        <button id="saveGalleryBtn" type="button" data-spa-click="spa-handler-admin-16"><i class="fas fa-plus"></i> Opprett galleri</button>
+                        <button id="cancelGalleryEditBtn" type="button" class="hidden back-btn">Avbryt redigering</button>
                         <div id="galleryList" class="management-list"></div>
                     </section>
 
@@ -206,6 +205,12 @@
                         <div class="form-full">
                             <label>Beskrivelse:</label>
                             <textarea id="inpBeskrivelse" placeholder="Kort handlingsreferat..."></textarea>
+                        </div>
+                        <div class="form-full">
+                            <label>
+                                <input type="checkbox" id="inpVisIBanner" class="admin-checkbox">
+                                Vis denne tittelen i hovedbanneret
+                            </label>
                         </div>
 
                         <!-- METADATA -->

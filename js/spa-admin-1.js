@@ -4,6 +4,10 @@
     import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
     let tmdbSearchController = null;
+    let adminFilmer = [];
+    let adminSerier = [];
+    let redigererGalleriId = null;
+    let gallerietsInnhold = [];
 
     // Hjelpefunksjon for å unngå XSS-injeksjoner i innerHTML
     function escapeHtml(str) {
@@ -77,6 +81,19 @@
     window.simulerInnlogging = simulerInnlogging;
 
     document.getElementById("loginBtn")?.addEventListener("click", simulerInnlogging);
+    document.getElementById("refreshAdminDataBtn")?.addEventListener("click", async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            await window.lastInnAltData(true);
+            visMelding("Adminoversikten er oppdatert.", "success");
+        } catch (err) {
+            console.error("Kunne ikke oppdatere adminoversikten:", err);
+            visMelding("Feil ved oppdatering: " + err.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    });
 
     window.byttTab = function(tab) {
         const tabs = ['oversikt', 'filmer', 'serier', 'oppsett', 'leggTil'];
@@ -164,7 +181,90 @@
         }
     }
 
-    async function lastInnKataloger(filmerData = [], serierData = []) {
+    function oppdaterGalleriTittelVelger() {
+        const select = document.getElementById("galleryItemSelect");
+        const type = document.getElementById("galleryType")?.value || "alle";
+        if (!select) return;
+
+        select.replaceChildren(new Option("Velg en tittel", ""));
+        const titler = [
+            ...adminFilmer.map(item => ({ ...item, id: item.id, type: "filmer" })),
+            ...adminSerier.map(item => ({ ...item, id: item.id, type: "serier" }))
+        ].filter(item => type === "alle" || item.type === type)
+            .sort((a, b) => (a.tittel || a.id).localeCompare(b.tittel || b.id, "no"));
+
+        titler.forEach(item => {
+            const option = new Option(`${item.tittel || item.id} (${item.type === "filmer" ? "Film" : "Serie"})`, `${item.type}:${item.id}`);
+            select.appendChild(option);
+        });
+    }
+
+    function tegnGalleriInnhold() {
+        const container = document.getElementById("galleryItemsEditor");
+        if (!container) return;
+        container.replaceChildren();
+
+        gallerietsInnhold.forEach((entry, index) => {
+            const kilder = entry.type === "filmer" ? adminFilmer : adminSerier;
+            const item = kilder.find(title => title.id === entry.id);
+            const row = document.createElement("div");
+            row.className = "management-list-item";
+            const label = document.createElement("span");
+            label.textContent = `${index + 1}. ${item?.tittel || entry.id} (${entry.type === "filmer" ? "Film" : "Serie"})`;
+
+            const actions = document.createElement("span");
+            [["up", "↑"], ["down", "↓"], ["remove", "Fjern"]].forEach(([action, text]) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.dataset.galleryItemAction = action;
+                button.dataset.galleryItemIndex = String(index);
+                button.textContent = text;
+                if ((action === "up" && index === 0) || (action === "down" && index === gallerietsInnhold.length - 1)) {
+                    button.disabled = true;
+                }
+                actions.appendChild(button);
+            });
+            row.append(label, actions);
+            container.appendChild(row);
+        });
+
+        if (gallerietsInnhold.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Ingen titler lagt til ennå.";
+            container.appendChild(empty);
+        }
+    }
+
+    function tegnGalleriListe(container, records) {
+        if (!container) return;
+        container.replaceChildren();
+        records.forEach(record => {
+            const row = document.createElement("div");
+            row.className = "management-list-item";
+            const label = document.createElement("span");
+            label.textContent = `${record.tittel || record.id} · Rekkefølge ${Number(record.rekkefolge) || 0}`;
+            const actions = document.createElement("span");
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.dataset.editGallery = record.id;
+            edit.textContent = "Rediger";
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.dataset.deleteKind = "galleri";
+            remove.dataset.deleteId = record.id;
+            remove.textContent = "Slett";
+            actions.append(edit, remove);
+            row.append(label, actions);
+            container.appendChild(row);
+        });
+        if (records.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Ingen gallerier ennå.";
+            container.appendChild(empty);
+        }
+    }
+
+    async function lastInnKataloger(filmerData, serierData) {
         try {
             const [sjangerSnap, galleriSnap, sideSnap] = await Promise.all([
                 getDocs(collection(db, "sjangere")),
@@ -177,7 +277,7 @@
                 const data = item.data();
                 if (data.tittel) sjangere.set(item.id, data.tittel);
             });
-            [...filmerData, ...serierData].forEach(item => {
+            [...(filmerData || adminFilmer), ...(serierData || adminSerier)].forEach(item => {
                 const sjanger = Array.isArray(item.metadata) ? item.metadata[2] : "";
                 if (sjanger) {
                     const id = lagSlug(sjanger);
@@ -186,22 +286,19 @@
             });
 
             const gallerier = galleriSnap.docs.map(item => ({ id: item.id, ...item.data() }))
-                .sort((a, b) => (a.tittel || "").localeCompare(b.tittel || "", "no"));
+                .sort((a, b) => (Number(a.rekkefolge) || 0) - (Number(b.rekkefolge) || 0) || (a.tittel || "").localeCompare(b.tittel || "", "no"));
             const sider = sideSnap.docs.map(item => ({ id: item.id, ...item.data() }))
                 .sort((a, b) => (a.tittel || "").localeCompare(b.tittel || "", "no"));
             const sorterteSjangere = [...sjangere.entries()]
                 .map(([id, tittel]) => ({ id, tittel }))
                 .sort((a, b) => a.tittel.localeCompare(b.tittel, "no"));
 
-            const genreSelect = document.getElementById("galleryGenre");
             const pageGallerySelect = document.getElementById("menuPageGallery");
             const genreDatalist = document.getElementById("availableGenres");
-            genreSelect?.replaceChildren(new Option("Velg sjanger", ""));
             pageGallerySelect?.replaceChildren(new Option("Velg galleri", ""));
             genreDatalist?.replaceChildren();
 
             sorterteSjangere.forEach(item => {
-                if (genreSelect) leggTilValg(genreSelect, item.tittel, item.tittel);
                 if (genreDatalist) {
                     const option = document.createElement("option");
                     option.value = item.tittel;
@@ -213,8 +310,9 @@
             });
 
             tegnKatalogListe(document.getElementById("genreList"), sorterteSjangere, "sjanger");
-            tegnKatalogListe(document.getElementById("galleryList"), gallerier, "galleri");
+            tegnGalleriListe(document.getElementById("galleryList"), gallerier);
             tegnKatalogListe(document.getElementById("menuPageList"), sider, "menyside");
+            oppdaterGalleriTittelVelger();
         } catch (err) {
             console.error("Kunne ikke laste plattforminnhold:", err);
             visMelding("Kunne ikke laste sjangere, gallerier og menysider: " + err.message, "error");
@@ -222,6 +320,11 @@
     }
 
     document.getElementById("tabOppsett")?.addEventListener("click", async event => {
+        const editButton = event.target.closest("[data-edit-gallery]");
+        if (editButton) {
+            window.redigerGalleri(editButton.dataset.editGallery);
+            return;
+        }
         const button = event.target.closest("[data-delete-kind]");
         if (!button) return;
 
@@ -239,12 +342,86 @@
                 const collectionName = kind === "sjanger" ? "sjangere" : "menysider";
                 await deleteDoc(doc(db, collectionName, id));
             }
+            if (kind === "galleri" && redigererGalleriId === id) {
+                document.getElementById("cancelGalleryEditBtn")?.click();
+            }
             visMelding("Oppføringen ble slettet.", "success");
             await lastInnKataloger();
         } catch (err) {
             console.error("Kunne ikke slette plattforminnhold:", err);
             visMelding("Feil ved sletting: " + err.message, "error");
         }
+    });
+
+    window.redigerGalleri = async function(id) {
+        try {
+            const snapshot = await getDoc(doc(db, "gallerier", id));
+            if (!snapshot.exists()) {
+                visMelding("Galleriet finnes ikke lenger. Last listen på nytt.", "error");
+                await lastInnKataloger(adminFilmer, adminSerier);
+                return;
+            }
+            const galleri = snapshot.data();
+            redigererGalleriId = id;
+            gallerietsInnhold = Array.isArray(galleri.innhold)
+                ? galleri.innhold.filter(item => item && ["filmer", "serier"].includes(item.type) && typeof item.id === "string")
+                : [];
+            document.getElementById("galleryTitle").value = galleri.tittel || "";
+            document.getElementById("galleryType").value = galleri.type || "alle";
+            document.getElementById("galleryOrder").value = Number(galleri.rekkefolge) || 0;
+            document.getElementById("saveGalleryBtn").innerHTML = '<i class="fas fa-save"></i> Lagre galleri';
+            document.getElementById("cancelGalleryEditBtn").classList.remove("hidden");
+            oppdaterGalleriTittelVelger();
+            tegnGalleriInnhold();
+            document.getElementById("galleryTitle").scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (err) {
+            console.error("Kunne ikke åpne galleri for redigering:", err);
+            visMelding("Feil ved åpning av galleri: " + err.message, "error");
+        }
+    };
+
+    document.getElementById("galleryType")?.addEventListener("change", oppdaterGalleriTittelVelger);
+    document.getElementById("cancelGalleryEditBtn")?.addEventListener("click", () => {
+        redigererGalleriId = null;
+        gallerietsInnhold = [];
+        document.getElementById("galleryTitle").value = "";
+        document.getElementById("galleryType").value = "alle";
+        document.getElementById("galleryOrder").value = "0";
+        document.getElementById("saveGalleryBtn").innerHTML = '<i class="fas fa-plus"></i> Opprett galleri';
+        document.getElementById("cancelGalleryEditBtn").classList.add("hidden");
+        oppdaterGalleriTittelVelger();
+        tegnGalleriInnhold();
+    });
+    document.getElementById("addGalleryItemBtn")?.addEventListener("click", () => {
+        const value = document.getElementById("galleryItemSelect")?.value || "";
+        const separator = value.indexOf(":");
+        if (separator < 1) {
+            visMelding("Velg en film eller serie først.", "error");
+            return;
+        }
+        const entry = { type: value.slice(0, separator), id: value.slice(separator + 1) };
+        if (!["filmer", "serier"].includes(entry.type) || !entry.id) return;
+        if (gallerietsInnhold.some(item => item.type === entry.type && item.id === entry.id)) {
+            visMelding("Denne tittelen er allerede i galleriet.", "error");
+            return;
+        }
+        gallerietsInnhold.push(entry);
+        tegnGalleriInnhold();
+    });
+    document.getElementById("galleryItemsEditor")?.addEventListener("click", event => {
+        const button = event.target.closest("[data-gallery-item-action]");
+        if (!button) return;
+        const index = Number(button.dataset.galleryItemIndex);
+        const action = button.dataset.galleryItemAction;
+        if (!Number.isInteger(index) || !gallerietsInnhold[index]) return;
+        if (action === "remove") {
+            gallerietsInnhold.splice(index, 1);
+        } else if (action === "up" && index > 0) {
+            [gallerietsInnhold[index - 1], gallerietsInnhold[index]] = [gallerietsInnhold[index], gallerietsInnhold[index - 1]];
+        } else if (action === "down" && index < gallerietsInnhold.length - 1) {
+            [gallerietsInnhold[index + 1], gallerietsInnhold[index]] = [gallerietsInnhold[index], gallerietsInnhold[index + 1]];
+        }
+        tegnGalleriInnhold();
     });
 
     window.opprettSjanger = async function() {
@@ -273,27 +450,43 @@
 
     window.opprettGalleri = async function() {
         const tittel = document.getElementById("galleryTitle").value.trim();
-        const sjanger = document.getElementById("galleryGenre").value;
         const type = document.getElementById("galleryType").value;
-        const limit = Number(document.getElementById("galleryLimit").value);
-        const id = lagSlug(tittel);
-        if (!tittel || !id || !sjanger || !["alle", "filmer", "serier"].includes(type) || !Number.isInteger(limit) || limit < 1 || limit > 50) {
-            visMelding("Fyll ut et navn, en sjanger, innholdstype og en gyldig grense (1–50).", "error");
+        const rekkefolge = Number(document.getElementById("galleryOrder").value);
+        const id = redigererGalleriId || lagSlug(tittel);
+        if (!tittel || !id || !["alle", "filmer", "serier"].includes(type) || !Number.isInteger(rekkefolge) || rekkefolge < 0) {
+            visMelding("Fyll ut et navn, en gyldig innholdstype og en rekkefølge på 0 eller høyere.", "error");
+            return;
+        }
+        if (gallerietsInnhold.length === 0) {
+            visMelding("Legg til minst én film eller serie i galleriet.", "error");
+            return;
+        }
+        if (type !== "alle" && gallerietsInnhold.some(item => item.type !== type)) {
+            visMelding("Alle titlene må samsvare med valgt innholdstype.", "error");
             return;
         }
         try {
             const reference = doc(db, "gallerier", id);
-            if ((await getDoc(reference)).exists()) {
+            if (!redigererGalleriId && (await getDoc(reference)).exists()) {
                 visMelding("Et galleri med dette navnet finnes allerede.", "error");
                 return;
             }
-            await setDoc(reference, { tittel, sjanger, type, limit, aktiv: true });
+            await setDoc(reference, { tittel, type, innhold: gallerietsInnhold, rekkefolge, aktiv: true }, { merge: true });
+            const varRedigering = Boolean(redigererGalleriId);
+            redigererGalleriId = null;
+            gallerietsInnhold = [];
             document.getElementById("galleryTitle").value = "";
-            visMelding(`Galleriet «${tittel}» ble opprettet.`, "success");
-            await lastInnKataloger();
+            document.getElementById("galleryType").value = "alle";
+            document.getElementById("galleryOrder").value = "0";
+            document.getElementById("saveGalleryBtn").innerHTML = '<i class="fas fa-plus"></i> Opprett galleri';
+            document.getElementById("cancelGalleryEditBtn").classList.add("hidden");
+            oppdaterGalleriTittelVelger();
+            tegnGalleriInnhold();
+            visMelding(`Galleriet «${tittel}» ble ${varRedigering ? "oppdatert" : "opprettet"}.`, "success");
+            await lastInnKataloger(adminFilmer, adminSerier);
         } catch (err) {
-            console.error("Kunne ikke opprette galleri:", err);
-            visMelding("Feil ved oppretting av galleri: " + err.message, "error");
+            console.error("Kunne ikke lagre galleri:", err);
+            visMelding("Feil ved lagring av galleri: " + err.message, "error");
         }
     };
 
@@ -410,6 +603,7 @@
         inputs.forEach(input => {
             if(input.id !== 'inpType') input.value = "";
         });
+        document.getElementById("inpVisIBanner").checked = false;
         document.getElementById("sesongContainer").innerHTML = "";
         forberedSkjemaDatoer();
         byttInnholdsType();
@@ -449,6 +643,8 @@
             sessionStorage.setItem("adminCacheTid", new Date().getTime());
         }
 
+        adminFilmer = filmerData;
+        adminSerier = serierData;
         filmerData.forEach(item => leggTilTabellRad("filmer", item.id, item));
         serierData.forEach(item => leggTilTabellRad("serier", item.id, item));
 
@@ -457,16 +653,20 @@
         await lastInnKataloger(filmerData, serierData);
 
         let aktiveSiste24t = 0;
-        const enDognSiden = new Date().getTime() - (24 * 60 * 60 * 1000);
+        const nå = Date.now();
+        const enDognSiden = nå - (24 * 60 * 60 * 1000);
+        const enUkeSiden = nå - (7 * 24 * 60 * 60 * 1000);
         const dagerNavn = ["Søn", "Man", "Tir", "Ons", "Tor", "Fre", "Lør"];
         const dagerTeller = { "Man": 0, "Tir": 0, "Ons": 0, "Tor": 0, "Fre": 0, "Lør": 0, "Søn": 0 };
 
         brukereData.forEach((data) => {
-            const aktivTidStr = data.sistAktiv || data.sistInnlogget || data.opprettetDato;
+            const aktivTidStr = data.sistAktiv || data.sistInnlogget;
             if (aktivTidStr) {
                 const aktivDato = new Date(aktivTidStr);
                 const tidMs = aktivDato.getTime();
-                if (tidMs > enDognSiden) aktiveSiste24t++;
+                if (!Number.isFinite(tidMs)) return;
+                if (tidMs > enDognSiden && tidMs <= nå) aktiveSiste24t++;
+                if (tidMs < enUkeSiden || tidMs > nå) return;
                 const dagTekst = dagerNavn[aktivDato.getDay()];
                 if (dagerTeller[dagTekst] !== undefined) dagerTeller[dagTekst]++;
             }
@@ -575,6 +775,8 @@
         document.getElementById("inpTittel").value = data.tittel || "";
         document.getElementById("inpRating").value = data.rating || "";
         document.getElementById("inpBeskrivelse").value = data.beskrivelse || "";
+        document.getElementById("inpVisIBanner").checked = data.visIBanner === true
+            || (data.visIBanner === undefined && Boolean(data.banner || data.bannerMobil));
         document.getElementById("inpRegissor").value = data.regissor || "";
         document.getElementById("inpSkuespillere").value = data.skuespillere || "";
         document.getElementById("inpLisens").value = data.lisens || "";
@@ -642,6 +844,7 @@
             bannerMobil: document.getElementById("inpBannerMobil").value.trim(),
             logo: document.getElementById("inpLogo").value.trim(),
             trailer: document.getElementById("inpTrailer").value.trim(),
+            visIBanner: document.getElementById("inpVisIBanner").checked,
             poster: document.getElementById("inpPoster").value.trim(),
             posterVertikal: document.getElementById("inpPosterVertikal").value.trim(),
             beskrivelse: document.getElementById("inpBeskrivelse").value.trim(),

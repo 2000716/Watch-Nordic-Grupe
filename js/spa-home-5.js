@@ -193,14 +193,14 @@
     try {
       Object.keys(filmer || {}).forEach(key => {
         const item = filmer[key];
-        if (item && (item.banner || item.bannerMobil)) {
+        if (item && item.visIBanner !== false && (item.banner || item.bannerMobil)) {
           if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return;
           bannerInnhold.push({ ...item, key, type: "film" });
         }
       });
       Object.keys(serier || {}).forEach(key => {
         const item = serier[key];
-        if (item && (item.banner || item.bannerMobil)) {
+        if (item && item.visIBanner !== false && (item.banner || item.bannerMobil)) {
           if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return;
           bannerInnhold.push({ ...item, key, type: "serie" });
         }
@@ -610,40 +610,29 @@
   }
 
   function galleriensInnhold(galleri) {
-    const type = galleri.type || "alle";
-    const kilder = type === "filmer"
-      ? [filmer]
-      : type === "serier"
-        ? [serier]
-        : [filmer, serier];
-    const sjanger = String(galleri.sjanger || "").trim().toLocaleLowerCase("no");
+    if (!Array.isArray(galleri.innhold)) return [];
     const nå = Date.now();
-    const resultater = [];
-
-    kilder.forEach(innhold => {
-      Object.entries(innhold || {}).forEach(([id, item]) => {
-        if (!item) return;
-        const publisering = item.publishDate ? new Date(item.publishDate).getTime() : 0;
-        const utløp = item.expireDate ? new Date(item.expireDate).getTime() : 0;
-        if ((publisering && publisering > nå) || (utløp && utløp <= nå)) return;
-        if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return;
-        const sjangere = Array.isArray(item.metadata) ? item.metadata : [];
-        const match = sjangere.some(verdi => String(verdi).split(",")
-          .some(del => del.trim().toLocaleLowerCase("no") === sjanger));
-        if (sjanger && !match) return;
-        resultater.push({ id, item });
-      });
-    });
-
-    return resultater
-      .sort((a, b) => new Date(b.item.publishDate || 0) - new Date(a.item.publishDate || 0))
-      .slice(0, Math.min(50, Math.max(1, Number(galleri.limit) || 20)));
+    return galleri.innhold.map(reference => {
+      if (!reference || !["filmer", "serier"].includes(reference.type) || typeof reference.id !== "string") return null;
+      const source = reference.type === "filmer" ? filmer : serier;
+      const item = source[reference.id];
+      if (!item) return null;
+      const publishDate = item.publishDate ? new Date(item.publishDate).getTime() : 0;
+      const expireDate = item.expireDate ? new Date(item.expireDate).getTime() : 0;
+      if ((publishDate && publishDate > nå) || (expireDate && expireDate <= nå)) return null;
+      if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return null;
+      return { id: reference.id, item };
+    }).filter(Boolean);
   }
 
   function lagAdministrertGalleri(galleri, galleriId) {
+    const innhold = galleriensInnhold(galleri);
+    if (innhold.length === 0) return null;
+
     const section = document.createElement("section");
     section.className = "gallery-section managed-gallery-section";
     section.dataset.galleryId = galleriId;
+    section.dataset.galleryType = galleri.type || "alle";
     section.id = `managed-gallery-${galleriId}`;
 
     const heading = document.createElement("h2");
@@ -660,15 +649,9 @@
       <div class="fade-right"></div>
     `;
     const gallery = wrapper.querySelector(".image-gallery");
-    galleriensInnhold(galleri).forEach(({ id, item }) => {
+    innhold.forEach(({ id, item }) => {
       gallery.appendChild(createGalleryItem(id, item));
     });
-    if (!gallery.children.length) {
-      const empty = document.createElement("p");
-      empty.className = "managed-gallery-empty";
-      empty.textContent = "Det er ingen publiserte titler i dette galleriet ennå.";
-      section.appendChild(empty);
-    }
 
     section.appendChild(wrapper);
     return section;
@@ -683,7 +666,8 @@
 
     const aktiveGallerier = Object.entries(gallerier)
       .filter(([, galleri]) => galleri && galleri.aktiv !== false)
-      .sort((a, b) => (a[1].rekkefolge || 0) - (b[1].rekkefolge || 0));
+      .sort((a, b) => (Number(a[1].rekkefolge) || 0) - (Number(b[1].rekkefolge) || 0)
+        || String(a[1].tittel || "").localeCompare(String(b[1].tittel || ""), "no"));
     const aktiveSider = Object.entries(menysider)
       .filter(([, side]) => side && side.aktiv !== false && side.galleriId);
     const valgtSideId = new URLSearchParams(window.location.search).get("side");
@@ -692,6 +676,7 @@
 
     aktiveGallerier.forEach(([id, galleri]) => {
       const section = lagAdministrertGalleri(galleri, id);
+      if (!section) return;
       main.appendChild(section);
       if (valgtSide?.galleriId === id) valgtSeksjon = section;
     });
@@ -978,32 +963,12 @@ function renderContinueWatching() {
 
   function byggSiden() {
     try {
-      if (erInnloggetSomBarn) {
-        renderNyligLagtTil("nye-filmer-seksjon", "nye-filmer-galleri", 5);
-        renderTop10("topp10-seksjon", "topp10-filmer-galleri");
-        renderFilmGallery("alle-filmer-seksjon", "filmer-galleri", (key) => erEgnetForBarn(filmer[key]) && sjekkAldersgrense(filmer[key]), 20);
-        renderSeries("serier-seksjon", "serier-galleri");
-        renderDokumentarSerier("dokumentar-seksjon", "dokumentarserier-galleri");
-        
-        const barnSeksjon = document.getElementById("barn-seksjon");
-        if (barnSeksjon) barnSeksjon.style.display = "block";
-        renderFilmGallery("barn-seksjon", "barn-galleri", (key) => erEgnetForBarn(filmer[key]) && sjekkAldersgrense(filmer[key]));
-      } else {
-        const barnSeksjon = document.getElementById("barn-seksjon");
-        if (barnSeksjon) barnSeksjon.style.display = "block";
-
-        renderNyligLagtTil("nye-filmer-seksjon", "nye-filmer-galleri", 5); 
-        renderTop10("topp10-seksjon", "topp10-filmer-galleri");
-        renderFilmGallery("alle-filmer-seksjon", "filmer-galleri", null, 20);
-        renderSeries("serier-seksjon", "serier-galleri");
-        renderDokumentarSerier("dokumentar-seksjon", "dokumentarserier-galleri");
-      }
-
       renderContinueWatching();
       oppdaterBanner();
       visAdministrerteSider();
       initGalleripiler();
       oppdaterAlleGalleripiler();
+      window.dispatchEvent(new Event("spa:home-rendered"));
     } catch (err) {
       console.error("Feil i byggSiden:", err);
     }
