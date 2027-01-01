@@ -54,6 +54,7 @@
   let unsubscribeMovieListener = null;
   let unsubscribeSeriesListener = null;
   let bannerTimer = null; // SIKKERHET: Unngår overlappende timere på resize
+  let bannerRenderId = 0;
 
   function oppdaterMenyProfilVisning(bildeUrl, profilNavn, farge) {
     try {
@@ -217,14 +218,27 @@
 
   function oppdaterBanner() {
     try {
+      const renderId = ++bannerRenderId;
       if (bannerTimer) clearTimeout(bannerTimer);
 
       const innhold = hentBannerInnhold();
       const heroSection = document.querySelector(".hero-banner");
       if (innhold.length === 0) {
+        const video = document.getElementById("banner-video");
+        if (video) {
+          video.pause();
+          video.onplaying = null;
+          video.onended = null;
+          video.onerror = null;
+          video.removeAttribute("src");
+          video.load();
+          video.style.display = "none";
+        }
         if (heroSection) heroSection.style.display = "none";
         return;
       }
+
+      if (heroSection) heroSection.style.display = "";
 
       const film = innhold[new Date().getHours() % innhold.length];
       if (!film) return;
@@ -240,19 +254,26 @@
       const addBtn = document.getElementById("banner-add");
 
       if (bilde) {
-        bilde.src = escapeHTML(erMobil ? (film.bannerMobil || film.banner) : film.banner);
+        bilde.onerror = () => {
+          if (renderId === bannerRenderId) bilde.style.display = "none";
+        };
+        bilde.src = escapeHTML(
+          erMobil
+            ? (film.bannerMobil || film.banner)
+            : (film.banner || film.bannerMobil)
+        );
         bilde.style.display = "block";
       }
 
       if (video) {
-        if (film.trailer) {
-          video.src = escapeHTML(film.trailer);
-          video.load();
-          video.muted = true;
-        } else {
-          video.removeAttribute("src");
-        }
+        video.pause();
+        video.onplaying = null;
+        video.onended = null;
+        video.onerror = null;
+        video.removeAttribute("src");
+        video.load();
         video.style.display = "none";
+        video.muted = true;
       }
 
       let titleElement = document.getElementById("banner-title");
@@ -265,10 +286,20 @@
 
       if (logo) {
         if (film.logo) {
+          logo.onerror = () => {
+            if (renderId !== bannerRenderId) return;
+            logo.style.display = "none";
+            if (titleElement) {
+              titleElement.textContent = film.tittel || "";
+              titleElement.style.display = "block";
+            }
+          };
           logo.src = escapeHTML(film.logo);
+          logo.alt = film.tittel || "Film- eller serielogo";
           logo.style.display = "block";
           if (titleElement) titleElement.style.display = "none";
         } else {
+          logo.onerror = null;
           logo.style.display = "none";
           if (titleElement) {
             titleElement.textContent = film.tittel || "";
@@ -329,15 +360,31 @@
       }
 
       bannerTimer = setTimeout(() => {
-        if (!film.trailer || !video || !bilde) return;
-        bilde.style.display = "none";
-        video.style.display = "block";
-        video.currentTime = 0;
-        video.play().catch((err) => console.log("Auto-play hindret av nettleser:", err));
-        video.onended = () => {
+        if (renderId !== bannerRenderId || !film.trailer || !video || !bilde) return;
+
+        const visStillbilde = () => {
+          if (renderId !== bannerRenderId) return;
           video.style.display = "none";
-          bilde.style.display = "block";
+          bilde.style.display = bilde.naturalWidth > 0 ? "block" : "none";
         };
+
+        video.onplaying = () => {
+          if (renderId !== bannerRenderId) return;
+          video.style.display = "block";
+          bilde.style.display = "none";
+        };
+        video.onended = visStillbilde;
+        video.onerror = visStillbilde;
+
+        video.src = escapeHTML(film.trailer);
+        video.load();
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch((err) => {
+            visStillbilde();
+            console.log("Auto-play hindret av nettleser:", err);
+          });
+        }
       }, 5000);
     } catch (err) {
       console.error("Feil i oppdaterBanner:", err);
