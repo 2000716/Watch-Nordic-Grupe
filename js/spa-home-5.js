@@ -614,7 +614,7 @@
     }
 
     filmKeys.sort((a, b) => seededRandom(seed + a.length) - seededRandom(seed + b.length));
-    filmKeys.slice(0, 10).forEach((key, index) => {
+    filmKeys.forEach((key, index) => {
       const film = filmer[key];
       if (!film) return;
       const wrapper = document.createElement("a");
@@ -745,7 +745,7 @@
     `;
     const gallery = wrapper.querySelector(".image-gallery");
     if (visningsformat === "top10") gallery.classList.add("top10-gallery");
-    const galleriElementer = visningsformat === "top10" ? innhold.slice(0, 10) : innhold;
+    const galleriElementer = innhold;
     galleriElementer.forEach(({ id, item, type }, index) => {
       if (visningsformat === "top10") {
         gallery.appendChild(lagTopp10Kort(id, item, type, index + 1, posterFormat));
@@ -815,8 +815,7 @@
             return x - Math.floor(x);
           };
           return seededRandom(seed + idA.length) - seededRandom(seed + idB.length);
-        })
-        .slice(0, 10);
+        });
 
       if (fallbackEntries.length > 0) {
         const section = document.createElement("section");

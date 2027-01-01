@@ -544,7 +544,7 @@ function createGalleryItem(itemKey, item) {
     }
 
     filmKeys.sort((a, b) => seededRandom(seed + a.length) - seededRandom(seed + b.length));
-    filmKeys.slice(0, 10).forEach((key, index) => {
+    filmKeys.forEach((key, index) => {
       const film = filmer[key];
       if (!film) return;
       const wrapper = document.createElement("a");

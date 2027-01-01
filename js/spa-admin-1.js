@@ -542,10 +542,6 @@
             visMelding("Denne tittelen er allerede i galleriet.", "error");
             return;
         }
-        if (document.getElementById("galleryLayout").value === "top10" && gallerietsInnhold.length >= 10) {
-            visMelding("En Topp 10-liste kan inneholde maksimalt ti titler.", "error");
-            return;
-        }
         gallerietsInnhold.push(entry);
         tegnGalleriInnhold();
     });
@@ -614,10 +610,6 @@
         }
         if (type !== "alle" && gallerietsInnhold.some(item => item.type !== type)) {
             visMelding("Alle titlene må samsvare med valgt innholdstype.", "error");
-            return;
-        }
-        if (visningsformat === "top10" && gallerietsInnhold.length > 10) {
-            visMelding("En Topp 10-liste kan inneholde maksimalt ti titler.", "error");
             return;
         }
         try {
