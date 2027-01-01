@@ -1002,12 +1002,16 @@
       width: 100% !important;
       height: 100% !important;
       min-height: 0 !important;
-      filter: none !important;
       transition: none !important;
     }
 
+    .background-image {
+      filter: brightness(.55) !important;
+    }
+
+    .background-video,
     .hero.inline-playing .background-video {
-      filter: none;
+      filter: none !important;
     }
 
     .overlay {
@@ -1031,8 +1035,11 @@
       width: 112px;
       height: 112px;
       padding: 0;
-      border: 0;
-      background: transparent;
+      border: 1px solid rgba(255, 255, 255, .28);
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .38);
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
       color: #c9ff7a;
       transform: translate(-50%, -50%);
       cursor: pointer;
@@ -1042,7 +1049,7 @@
     }
 
     .mobile-play-button i {
-      font-size: 88px;
+      font-size: 78px;
       line-height: 1;
     }
 
@@ -1058,70 +1065,125 @@
 
     .inline-player-controls:not([hidden]) {
       position: absolute;
-      right: 0;
-      bottom: 0;
-      left: 0;
+      inset: 0;
       z-index: 6;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 6px 8px;
-      background: rgba(0, 0, 0, .86);
+      display: block;
+      opacity: 1;
+      visibility: visible;
       color: #fff;
-      font-size: 11px;
+      pointer-events: none;
+      transition: opacity .25s ease, visibility 0s;
     }
 
-    .inline-player-seek-row,
-    .inline-player-button-row,
-    .inline-player-transport,
-    .inline-player-volume {
+    .inline-player-controls.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity .25s ease, visibility 0s linear .25s;
+    }
+
+    .inline-player-top-controls,
+    .inline-player-center-controls,
+    .inline-player-bottom-controls {
       display: flex;
       align-items: center;
     }
 
-    .inline-player-seek-row {
+    .inline-player-top-controls {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      left: 10px;
+      justify-content: space-between;
+    }
+
+    .inline-player-volume,
+    .inline-player-seek-row,
+    .inline-player-bottom-right {
+      display: flex;
+      align-items: center;
+    }
+
+    .inline-player-volume {
+      gap: 6px;
+    }
+
+    .inline-player-center-controls {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      gap: 14px;
+      transform: translate(-50%, -50%);
+    }
+
+    .inline-player-bottom-controls {
+      position: absolute;
+      right: 10px;
+      bottom: 7px;
+      left: 10px;
+      justify-content: space-between;
       gap: 8px;
+    }
+
+    .inline-player-seek-row {
+      flex: 1;
+      gap: 6px;
       min-width: 0;
+      font-size: 11px;
+      text-shadow: 0 1px 3px #000;
     }
 
     .inline-player-seek-row input {
       flex: 1;
       min-width: 0;
       accent-color: #00ffcc;
+      pointer-events: auto;
       touch-action: manipulation;
     }
 
-    .inline-player-button-row {
-      justify-content: space-between;
-      min-height: 44px;
-    }
-
-    .inline-player-transport {
-      gap: 2px;
-    }
-
-    .inline-player-volume {
-      gap: 2px;
+    .inline-player-bottom-right {
+      gap: 4px;
     }
 
     .inline-player-controls button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 44px;
-      height: 44px;
+      width: 46px;
+      height: 46px;
       padding: 0;
-      border: 0;
-      background: transparent;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .35);
       color: #fff;
       font-size: 17px;
       cursor: pointer;
+      pointer-events: auto;
       touch-action: manipulation;
     }
 
+    .inline-player-controls [hidden] {
+      display: none !important;
+    }
+
+    #inlineCaptionsBtn.is-active {
+      color: #00ffcc;
+      border-color: rgba(0, 255, 204, .65);
+    }
+
+    #inlinePlayPauseBtn {
+      width: 62px;
+      height: 62px;
+      background: rgba(255, 255, 255, .22);
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+      font-size: 23px;
+    }
+
     .inline-player-volume input {
-      width: 54px;
+      width: 66px;
       accent-color: #00ffcc;
+      pointer-events: auto;
       touch-action: manipulation;
     }
 

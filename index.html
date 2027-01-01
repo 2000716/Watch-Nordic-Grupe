@@ -637,7 +637,9 @@
         <div class="hero">
             <div class="detail-media-frame">
                 <img class="background-image" id="backgroundImage" src="" alt="Bakgrunnsbilde" />
-                <video id="trailerVideo" class="background-video" muted playsinline></video>
+                <video id="trailerVideo" class="background-video" muted playsinline>
+                    <track id="inlineSubtitleTrack" kind="subtitles" srclang="no" label="Norsk">
+                </video>
                 <button class="mobile-play-button" id="mobilePlayBtn" type="button" aria-label="Spill av" hidden>
                     <i class="fas fa-play" aria-hidden="true"></i>
                 </button>
@@ -645,28 +647,38 @@
                 <div class="overlay"></div>
                 <div class="bottom-fade"></div>
                 <div class="inline-player-controls" id="inlinePlayerControls" hidden>
-                    <div class="inline-player-seek-row">
-                        <span id="inlineCurrentTime">0:00</span>
-                        <input id="inlineSeek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Spol i videoen">
-                        <span id="inlineDuration">0:00</span>
-                    </div>
-                    <div class="inline-player-button-row">
-                        <div class="inline-player-transport">
-                            <button id="inlineRewindBtn" type="button" aria-label="10 sekunder tilbake">
-                                <i class="fas fa-rotate-left" aria-hidden="true"></i>
-                            </button>
-                            <button id="inlinePlayPauseBtn" type="button" aria-label="Pause">
-                                <i class="fas fa-pause" aria-hidden="true"></i>
-                            </button>
-                            <button id="inlineForwardBtn" type="button" aria-label="10 sekunder frem">
-                                <i class="fas fa-rotate-right" aria-hidden="true"></i>
-                            </button>
-                        </div>
+                    <div class="inline-player-top-controls">
+                        <button id="inlineExitBtn" type="button" aria-label="Lukk avspilleren">
+                            <i class="fas fa-xmark" aria-hidden="true"></i>
+                        </button>
                         <div class="inline-player-volume">
                             <button id="inlineMuteBtn" type="button" aria-label="Demp lyd">
                                 <i class="fas fa-volume-high" aria-hidden="true"></i>
                             </button>
                             <input id="inlineVolume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volum">
+                        </div>
+                    </div>
+                    <div class="inline-player-center-controls">
+                        <button id="inlineRewindBtn" type="button" aria-label="10 sekunder tilbake">
+                            <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                        </button>
+                        <button id="inlinePlayPauseBtn" type="button" aria-label="Pause">
+                            <i class="fas fa-pause" aria-hidden="true"></i>
+                        </button>
+                        <button id="inlineForwardBtn" type="button" aria-label="10 sekunder frem">
+                            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="inline-player-bottom-controls">
+                        <div class="inline-player-seek-row">
+                            <span id="inlineCurrentTime">0:00</span>
+                            <input id="inlineSeek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Spol i videoen">
+                            <span id="inlineDuration">0:00</span>
+                        </div>
+                        <div class="inline-player-bottom-right">
+                            <button id="inlineCaptionsBtn" type="button" aria-label="Slå på undertekster" aria-pressed="false" hidden>
+                                <i class="fas fa-closed-captioning" aria-hidden="true"></i>
+                            </button>
                             <button id="inlineFullscreenBtn" type="button" aria-label="Fullskjerm">
                                 <i class="fas fa-expand" aria-hidden="true"></i>
                             </button>
