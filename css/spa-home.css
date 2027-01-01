@@ -296,10 +296,20 @@
       display: flex;
       flex-direction: column;
       width: 330px;
+      --continue-image-height: 175px;
       flex-shrink: 0 !important;
       text-decoration: none;
       position: relative;
       transition: transform 0.3s ease;
+    }
+
+    .continue-image-gallery .continue-link {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      color: inherit;
+      text-decoration: none;
+      position: relative;
     }
 
     .continue-media-wrap {
@@ -356,7 +366,7 @@
 
     .delete-progress-btn {
       position: absolute;
-      bottom: 16px;
+      top: calc(var(--continue-image-height) - 52px);
       left: 16px;
       width: 36px;
       height: 36px;
@@ -855,6 +865,7 @@
 
       .continue-image-gallery .continue-item {
         width: 260px !important;
+        --continue-image-height: 146px;
         flex-shrink: 0 !important;
         scroll-snap-align: start !important;
         border-radius: 12px !important;

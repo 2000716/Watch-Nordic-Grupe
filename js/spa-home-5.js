@@ -40,7 +40,7 @@
   // ==================== FIREBASE IMPORT & INITIALISERING ==================== //
   import { auth, db } from "../firebase-oppsett.js";
   import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-  import { doc, setDoc, updateDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+  import { doc, setDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
   let filmer = {};
   let serier = {};
@@ -396,8 +396,6 @@
   // ==================== GALLERIPILER LOGIKK ==================== //
   function oppdaterAlleGalleripiler() {
     try {
-      if (window.matchMedia("(pointer: coarse)").matches) return;
-
       document.querySelectorAll(".gallery-wrapper, .continue-gallery-wrapper").forEach(wrapper => {
         const gallery = wrapper.querySelector(".image-gallery, .coming-movies-gallery, .top10-gallery, .continue-image-gallery");
         const left = wrapper.querySelector(".scroll-button.left");
@@ -1002,15 +1000,21 @@ function renderContinueWatching() {
 
       let bildeKilde = metadataMatch.poster || metadataMatch.bilde || "";
       if (spillType === "serie" && metadataMatch.sesonger && metadataMatch.sesonger[sesongNr]) {
-        const epInfo = metadataMatch.sesonger[sesongNr].find(e => String(e.episode) === String(episodeNr));
+        const sesongData = metadataMatch.sesonger[sesongNr];
+        const episoder = Array.isArray(sesongData)
+          ? sesongData
+          : (sesongData && typeof sesongData === "object" ? Object.values(sesongData) : []);
+        const epInfo = episoder.find(e => String(e?.episode ?? e?.episodeNr ?? "") === String(episodeNr));
         if (epInfo && epInfo.bilde) {
           bildeKilde = epInfo.bilde;
         }
       }
 
+      const card = document.createElement("div");
+      card.classList.add("continue-item");
       const link = document.createElement("a");
       link.href = hrefUrl;
-      link.classList.add("continue-item");
+      link.classList.add("continue-link");
 
       const episodeTekst = spillType === "serie" && sesongNr && episodeNr
         ? ` • S${sesongNr}E${episodeNr}` 
@@ -1024,18 +1028,23 @@ function renderContinueWatching() {
             ? `<img src="${escapeHTML(bildeKilde)}" alt="${tittelClean}" loading="lazy">` 
             : `<div style="width:100%; height:100%; background:#1a2629; display:flex; align-items:center; justify-content:center; padding:10px; text-align:center; font-size:12px; color:#fff;">${tittelClean || 'Mangler bilde'}</div>`
           }
-          <button class="delete-progress-btn" title="Skjul fra Fortsett å se" type="button" aria-label="Skjul fra visning">
-            <i class="fas fa-trash-alt"></i>
-          </button>
           <div class="progress-bar" style="--progress: ${Math.min(100, Math.max(0, progressVerdi))}%;"></div>
         </div>
         <span class="continue-title">${tittelClean}${escapeHTML(episodeTekst)}</span>
       `;
 
-      const deleteBtn = link.querySelector(".delete-progress-btn");
+      const deleteBtn = document.createElement("button");
+      deleteBtn.className = "delete-progress-btn";
+      deleteBtn.type = "button";
+      deleteBtn.title = "Skjul fra Fortsett å se";
+      deleteBtn.setAttribute("aria-label", `Skjul ${tittelClean || "tittel"} fra Fortsett å se`);
+      deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+      card.append(link, deleteBtn);
+
       deleteBtn.addEventListener("click", async (e) => {
-        e.preventDefault();
         e.stopPropagation();
+        if (deleteBtn.disabled) return;
+        deleteBtn.disabled = true;
 
         if (!profil.skjultFortsett || typeof profil.skjultFortsett !== "object" || Array.isArray(profil.skjultFortsett)) {
           profil.skjultFortsett = {};
@@ -1049,19 +1058,23 @@ function renderContinueWatching() {
         if (registrertBruker) {
           try {
             const userDocRef = doc(db, "users", registrertBruker.uid);
-            await updateDoc(userDocRef, {
+            await setDoc(userDocRef, {
               profiler: heleProfilArrayet
-            });
+            }, { merge: true });
           } catch (err) {
             console.error("Feil ved skjuling av tittel i Firebase:", err);
+            deleteBtn.disabled = false;
+            deleteBtn.title = "Kunne ikke lagre skjuling. Prøv igjen.";
+            deleteBtn.setAttribute("aria-label", "Kunne ikke lagre skjuling. Prøv igjen.");
+            return;
           }
         }
 
-        link.style.transition = "all 0.3s ease";
-        link.style.transform = "scale(0.8)";
-        link.style.opacity = "0";
+        card.style.transition = "all 0.3s ease";
+        card.style.transform = "scale(0.8)";
+        card.style.opacity = "0";
         setTimeout(() => {
-          link.remove();
+          card.remove();
           if (gallery.children.length === 0) {
             section.style.display = "none";
           } else {
@@ -1070,7 +1083,7 @@ function renderContinueWatching() {
         }, 300);
       });
 
-      gallery.appendChild(link);
+      gallery.appendChild(card);
     });
 
     if (fantInnhold) {
