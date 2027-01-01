@@ -334,6 +334,11 @@
 
     document.body.classList.add("loaded");
     hideDetailLoader();
+    if (!erTryggUrl((window.innerWidth <= 768 && data.bakgrunnMobil) ? data.bakgrunnMobil : data.bakgrunn || "")) {
+      window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
+    } else if (bgImg?.complete && bgImg.naturalWidth > 0) {
+      window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
+    }
   }
 
   /* ==========================================
@@ -352,10 +357,12 @@
       bgImg.onload = () => {
         bgImg.style.opacity = "1";
         if (heroEl) heroEl.style.backgroundColor = "transparent";
+        window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
       };
       bgImg.onerror = () => {
         bgImg.style.opacity = "0";
         if (heroEl) heroEl.style.backgroundColor = "#050F11";
+        window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
       };
       bgImg.src = bildeUrl;
     } else {

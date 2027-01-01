@@ -37,6 +37,116 @@ const routeByFile = new Map([
 let activeView = null;
 let latestNavigationId = 0;
 let pendingSectionScroll = null;
+let activeHeroTransition = null;
+const readyDetails = new Set();
+
+function clearHeroTransition() {
+  if (!activeHeroTransition) return;
+  window.clearTimeout(activeHeroTransition.timeout);
+  activeHeroTransition.clone.remove();
+  activeHeroTransition = null;
+}
+
+function finishHeroTransition(transition) {
+  if (activeHeroTransition !== transition) return;
+  window.clearTimeout(transition.timeout);
+  transition.clone.style.transition = "opacity 160ms ease";
+  transition.clone.style.opacity = "0";
+  window.setTimeout(() => {
+    if (activeHeroTransition !== transition) return;
+    transition.clone.remove();
+    activeHeroTransition = null;
+  }, 170);
+}
+
+function navigateWithHero(target, image) {
+  const rect = image.getBoundingClientRect();
+  if (!rect.width || !rect.height) {
+    window.spaNavigate(target);
+    return;
+  }
+
+  clearHeroTransition();
+  const clone = image.cloneNode(false);
+  const computedStyle = window.getComputedStyle(image);
+  clone.src = image.currentSrc || image.src;
+  clone.alt = "";
+  clone.setAttribute("aria-hidden", "true");
+  Object.assign(clone.style, {
+    position: "fixed",
+    zIndex: "30001",
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    margin: "0",
+    maxWidth: "none",
+    maxHeight: "none",
+    objectFit: computedStyle.objectFit,
+    objectPosition: computedStyle.objectPosition,
+    borderRadius: computedStyle.borderRadius,
+    pointerEvents: "none",
+    transform: "none",
+    opacity: "1"
+  });
+  document.body.appendChild(clone);
+
+  const transition = {
+    clone,
+    targetName: new URL(target, window.location.href).searchParams.get("navn"),
+    timeout: window.setTimeout(() => finishHeroTransition(transition), 12000)
+  };
+  activeHeroTransition = transition;
+
+  const animation = clone.animate([
+    {
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      borderRadius: computedStyle.borderRadius
+    },
+    {
+      left: "0px",
+      top: "0px",
+      width: "100vw",
+      height: "300px",
+      borderRadius: "0px"
+    }
+  ], {
+    duration: 350,
+    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    fill: "forwards"
+  });
+
+  animation.finished.then(() => {
+    if (activeHeroTransition !== transition) return;
+    Object.assign(clone.style, {
+      left: "0px",
+      top: "0px",
+      width: "100vw",
+      height: "300px",
+      borderRadius: "0px"
+    });
+    animation.cancel();
+    window.spaNavigate(target);
+  }).catch(() => {});
+}
+
+window.addEventListener("spa:detail-ready", event => {
+  const name = event.detail?.name;
+  if (typeof name !== "string") return;
+  readyDetails.add(name);
+  if (activeHeroTransition?.targetName === name) {
+    finishHeroTransition(activeHeroTransition);
+  }
+});
+
+window.addEventListener("spa:routechange", event => {
+  if (activeHeroTransition && event.detail?.route !== "detail") {
+    clearHeroTransition();
+  }
+});
 
 window.addEventListener("spa:home-rendered", () => {
   if (!pendingSectionScroll) return;
@@ -311,6 +421,13 @@ async function activateView(view, section, navigationId) {
 
   if (navigationId !== latestNavigationId) return;
 
+  const detailName = view.route === "detail"
+    ? new URLSearchParams(window.location.search).get("navn")
+    : null;
+  if (detailName && readyDetails.has(detailName)) {
+    window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: detailName } }));
+  }
+
   window.dispatchEvent(new CustomEvent("spa:routechange", {
     detail: { route: view.route, params: new URLSearchParams(window.location.search) }
   }));
@@ -358,6 +475,12 @@ async function render(route, params = new URLSearchParams(), section) {
 
 window.spaNavigate = async function(target, options = {}) {
   const resolved = resolveTarget(target);
+  if (
+    activeHeroTransition
+    && (resolved?.route !== "detail" || resolved.params.get("navn") !== activeHeroTransition.targetName)
+  ) {
+    clearHeroTransition();
+  }
   if (!resolved) {
     window.location.assign(target);
     return;
@@ -396,6 +519,23 @@ document.addEventListener("click", event => {
   if (event.defaultPrevented || isModifiedClick(event)) return;
 
   const link = event.target.closest("a[href]");
+  const homeView = document.querySelector('#spa-root > .spa-view[data-route="home"]');
+  if (
+    link
+    && homeView?.contains(link)
+    && link.matches(".gallery-item, .top10-item, .continue-item")
+    && link.querySelector("img")
+    && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    const resolved = resolveTarget(link.href);
+    if (resolved?.route === "detail" && activeView?.route === "home") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      navigateWithHero(link.href, link.querySelector("img"));
+      return;
+    }
+  }
+
   if (link && !link.target && !link.hasAttribute("download")) {
     const rawHref = link.getAttribute("href")?.trim() || "";
     if (rawHref === "#") {
@@ -434,6 +574,7 @@ for (const eventName of ["pointerover", "focusin"]) {
 }
 
 window.addEventListener("popstate", () => {
+  clearHeroTransition();
   const { route, params, section } = getRouteFromLocation();
   render(route, params, section);
 });
