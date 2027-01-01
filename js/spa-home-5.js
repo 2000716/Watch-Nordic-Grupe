@@ -55,6 +55,33 @@
   let unsubscribeSeriesListener = null;
   let bannerTimer = null; // SIKKERHET: Unngår overlappende timere på resize
   let bannerRenderId = 0;
+  let bannerLoaderTimer = null;
+
+  function skjulBannerLoader() {
+    if (bannerLoaderTimer) {
+      clearTimeout(bannerLoaderTimer);
+      bannerLoaderTimer = null;
+    }
+
+    document.querySelector('#spa-root > .spa-view[data-route="home"] #page-loader')
+      ?.classList.remove("is-loading");
+  }
+
+  function ventPåBannerbilde(bilde, bildeUrl, renderId) {
+    if (!bildeUrl || (bilde.complete && bilde.naturalWidth > 0)) return;
+
+    const ferdig = () => {
+      if (renderId === bannerRenderId) skjulBannerLoader();
+    };
+    bilde.addEventListener("load", ferdig, { once: true });
+    bilde.addEventListener("error", ferdig, { once: true });
+
+    bannerLoaderTimer = window.setTimeout(() => {
+      if (renderId !== bannerRenderId || bilde.complete) return;
+      document.querySelector('#spa-root > .spa-view[data-route="home"] #page-loader')
+        ?.classList.add("is-loading");
+    }, 250);
+  }
 
   function oppdaterMenyProfilVisning(bildeUrl, profilNavn, farge) {
     try {
@@ -219,6 +246,7 @@
   function oppdaterBanner() {
     try {
       const renderId = ++bannerRenderId;
+      skjulBannerLoader();
       if (bannerTimer) clearTimeout(bannerTimer);
 
       const innhold = hentBannerInnhold();
@@ -254,14 +282,15 @@
       const addBtn = document.getElementById("banner-add");
 
       if (bilde) {
+        const bildeUrl = erMobil
+          ? (film.bannerMobil || film.banner)
+          : (film.banner || film.bannerMobil);
         bilde.onerror = () => {
           if (renderId === bannerRenderId) bilde.style.display = "none";
         };
-        bilde.src =
-          erMobil
-            ? (film.bannerMobil || film.banner)
-            : (film.banner || film.bannerMobil);
+        bilde.src = bildeUrl;
         bilde.style.display = "block";
+        ventPåBannerbilde(bilde, bildeUrl, renderId);
       }
 
       if (video) {
@@ -367,6 +396,7 @@
 
   function ryddeBannerVedNavigasjon() {
     bannerRenderId++;
+    skjulBannerLoader();
     if (bannerTimer) {
       clearTimeout(bannerTimer);
       bannerTimer = null;
