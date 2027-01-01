@@ -21,8 +21,14 @@
   let erUtgått = false;
   let erUtilgjengelig = false;
 
-  let watchBtn, addToListBtn, bgImg, mobilePlayBtn, inlineControls;
+  let watchBtn, addToListBtn, mobileAddToListBtn, mobileTrailerBtn, mobileShareBtn, bgImg, mobilePlayBtn, inlineControls;
   let inlineControlsTimer = null;
+  let inlineProgressTimer = null;
+  let inlineVideoElement = null;
+  let inlinePlaybackKind = "";
+  let inlineProgressId = "";
+  let inlineEpisodeData = null;
+  let inlineProgressFinished = false;
 
   // SIKKERHET: Stripper potensielt skadelig kode og tagger
   function sanitizeInput(str) {
@@ -150,6 +156,9 @@
 
     watchBtn = document.getElementById("watchBtn");
     addToListBtn = document.getElementById("addToListBtn");
+    mobileAddToListBtn = document.getElementById("mobileAddToListBtn");
+    mobileTrailerBtn = document.getElementById("mobileTrailerBtn");
+    mobileShareBtn = document.getElementById("mobileShareBtn");
     bgImg = document.getElementById("backgroundImage");
     mobilePlayBtn = document.getElementById("mobilePlayBtn");
     inlineControls = document.getElementById("inlinePlayerControls");
@@ -168,7 +177,18 @@
     const fLogo = document.querySelector(".film-logo");
     const logoContainer = document.querySelector(".logo-container");
     if (fLogo) {
-      if (data.logo && data.logo.trim() !== "" && erTryggUrl(data.logo)) {
+      if (window.innerWidth <= 767) {
+        fLogo.style.display = "none";
+        if (logoContainer) {
+          let titleEl = logoContainer.querySelector(".text-logo");
+          if (!titleEl) {
+            titleEl = document.createElement("div");
+            titleEl.className = "text-logo";
+            logoContainer.appendChild(titleEl);
+          }
+          titleEl.textContent = data.tittel || "";
+        }
+      } else if (data.logo && data.logo.trim() !== "" && erTryggUrl(data.logo)) {
         fLogo.src = data.logo;
       } else {
         fLogo.style.display = "none";
@@ -291,7 +311,10 @@
 
     if (watchBtn) watchBtn.addEventListener("click", handterWatchClick);
     if (addToListBtn) addToListBtn.addEventListener("click", handterListClick);
-    if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", startInlinePlayback);
+    if (mobileAddToListBtn) mobileAddToListBtn.addEventListener("click", handterListClick);
+    if (mobileTrailerBtn) mobileTrailerBtn.addEventListener("click", () => startInlinePlayback(true));
+    if (mobileShareBtn) mobileShareBtn.addEventListener("click", handterShareClick);
+    if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", () => startInlinePlayback(false));
     initInlinePlayerControls();
 
     initTrailer();
@@ -406,20 +429,19 @@
   }
 
   function oppdaterListeKnapp() {
-    if (!addToListBtn) return;
-    let icon = addToListBtn.querySelector("i") || document.createElement("i");
-    let text = addToListBtn.querySelector("span") || document.createElement("span");
+    const erLagtTil = minListe.includes(`${type}:${navn}`);
+    [addToListBtn, mobileAddToListBtn].filter(Boolean).forEach(button => {
+      const icon = button.querySelector("i") || document.createElement("i");
+      if (!button.querySelector("i")) button.prepend(icon);
 
-    if (!addToListBtn.querySelector("i")) addToListBtn.prepend(icon);
-    if (!addToListBtn.querySelector("span")) addToListBtn.appendChild(text);
+      icon.className = erLagtTil ? "fas fa-check" : "fas fa-plus";
+      button.setAttribute("aria-label", erLagtTil ? "Fjern fra Min liste" : "Legg til i Min liste");
+      button.setAttribute("title", erLagtTil ? "Fjern fra Min liste" : "Legg til i Min liste");
+      button.setAttribute("aria-pressed", String(erLagtTil));
 
-    if (minListe.includes(`${type}:${navn}`)) {
-      icon.className = "fas fa-check";
-      text.textContent = " Lagt til i Min liste";
-    } else {
-      icon.className = "fas fa-plus";
-      text.textContent = " Legg til i Min liste";
-    }
+      const text = button.querySelector("span");
+      if (text) text.textContent = erLagtTil ? " Lagt til i Min liste" : " Legg til i Min liste";
+    });
   }
 
   /* ==========================================
@@ -528,7 +550,10 @@
   });
 
   window.addEventListener("spa:routechange", (event) => {
-    if (event.detail?.route !== "detail" || !isCurrentDetail()) return;
+    if (event.detail?.route !== "detail" || !isCurrentDetail()) {
+      clearInlinePlaybackForNavigation();
+      return;
+    }
 
     aktivProfil = localStorage.getItem("aktivProfil") || "Hovedprofil";
     aktivProfilIndex = parseInt(localStorage.getItem("aktivProfilIndex") || "0", 10);
@@ -542,6 +567,9 @@
     }
     synkroniserLokalData();
   });
+
+  window.addEventListener("spa:leave", clearInlinePlaybackForNavigation);
+  window.addEventListener("pagehide", () => saveInlineProgress(false, true));
 
   /* ==========================================
      5. KLIKKHÅNDTERERE OG SPILLER-RUTING
@@ -579,8 +607,46 @@
     }
   }
 
+  function getActiveProfile() {
+    return heleProfilArrayet.find(profile => profile?.navn === aktivProfil)
+      || heleProfilArrayet[aktivProfilIndex]
+      || null;
+  }
+
+  function fremdriftTidspunkt(fremdrift) {
+    if (Number.isFinite(fremdrift?.lastUpdated)) return fremdrift.lastUpdated;
+    const tidspunkt = Date.parse(fremdrift?.sistOppdatert || "");
+    return Number.isFinite(tidspunkt) ? tidspunkt : 0;
+  }
+
   function getInlineEpisode() {
     const sesonger = data.sesonger || {};
+    const progressEntries = Object.values(getActiveProfile()?.fremdrift || {})
+      .filter(progress => progress
+        && typeof progress === "object"
+        && progress.navn === navn
+        && progress.sesong !== null
+        && progress.sesong !== undefined
+        && progress.episode !== null
+        && progress.episode !== undefined
+        && progress.status !== "ferdig"
+        && Number(progress.percent || 0) <= 96)
+      .sort((a, b) => fremdriftTidspunkt(b) - fremdriftTidspunkt(a));
+
+    for (const progress of progressEntries) {
+      const episode = sesonger[progress.sesong]?.episoder?.[progress.episode];
+      const videoUrl = episode?.videoUrl || episode?.video || episode?.src || "";
+      if (erTryggUrl(videoUrl)) {
+        return {
+          sesong: progress.sesong,
+          episode: progress.episode,
+          videoUrl,
+          subtitleUrl: episode.subtitleUrl || "",
+          progress
+        };
+      }
+    }
+
     let sisteEp = null;
     try {
       sisteEp = JSON.parse(localStorage.getItem(`${navn}-siste-episode`));
@@ -597,7 +663,8 @@
         sesong: sisteEp.sesong,
         episode: sisteEp.episode,
         videoUrl: sisteVideoUrl,
-        subtitleUrl: sisteEpisode.subtitleUrl || ""
+        subtitleUrl: sisteEpisode.subtitleUrl || "",
+        progress: getActiveProfile()?.fremdrift?.[`serie-${navn}-s${sisteEp.sesong}-e${sisteEp.episode}`]
       };
     }
 
@@ -624,6 +691,31 @@
     return erTryggUrl(videoUrl) ? videoUrl : "";
   }
 
+  function getYouTubeTrailerUrl() {
+    if (typeof data?.trailer !== "string") return "";
+    try {
+      const url = new URL(data.trailer.trim());
+      const host = url.hostname.toLowerCase();
+      const isYouTubeHost = host === "youtube.com"
+        || host.endsWith(".youtube.com")
+        || host === "youtu.be"
+        || host.endsWith(".youtu.be");
+      return url.protocol === "https:" && isYouTubeHost ? url.href : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function openYouTubeTrailer() {
+    const trailerUrl = getYouTubeTrailerUrl();
+    if (!trailerUrl) {
+      console.warn("Traileren mangler en gyldig YouTube-lenke.");
+      return;
+    }
+    if (inlinePlaybackKind === "content") stopInlinePlayback();
+    window.open(trailerUrl, "_blank", "noopener,noreferrer");
+  }
+
   async function startInlinePlayback() {
     if (!mobilePlayBtn || mobilePlayBtn.disabled || erUtilgjengelig) return;
 
@@ -632,6 +724,20 @@
     const trailerVideo = document.getElementById("trailerVideo");
     const heroEl = document.querySelector(".hero");
     if (!videoUrl || !trailerVideo || !heroEl) return;
+
+    trailerVideo.pause();
+    if (inlineProgressId) saveInlineProgress(false, true);
+    clearInterval(inlineProgressTimer);
+    inlineProgressTimer = null;
+    inlineVideoElement = trailerVideo;
+    inlinePlaybackKind = "content";
+    inlineEpisodeData = inlineEpisode;
+    inlineProgressId = inlineEpisode
+      ? `serie-${navn}-s${inlineEpisode.sesong}-e${inlineEpisode.episode}`
+      : `film-${navn}`;
+    inlineProgressFinished = false;
+    const savedProgress = inlineEpisode?.progress || getActiveProfile()?.fremdrift?.[inlineProgressId];
+    const resumeAt = savedProgress?.status !== "ferdig" ? Number(savedProgress?.currentTime) : 0;
 
     if (inlineEpisode) {
       localStorage.setItem(`${navn}-siste-episode`, JSON.stringify({
@@ -654,7 +760,12 @@
       }
     }
 
-    trailerVideo.pause();
+    if (Number.isFinite(resumeAt) && resumeAt > 5) {
+      trailerVideo.addEventListener("loadedmetadata", () => {
+        const resumePosition = Math.min(resumeAt, Math.max(0, trailerVideo.duration - 1));
+        trailerVideo.currentTime = resumePosition;
+      }, { once: true });
+    }
     trailerVideo.src = videoUrl;
     trailerVideo.controls = false;
     trailerVideo.muted = false;
@@ -676,9 +787,12 @@
 
     try {
       await trailerVideo.play();
-      status = "påbegynt";
-      oppdaterWatchKnapp();
-      lagreProfilDataTilSkyen();
+      if (!isTrailer) {
+        status = "påbegynt";
+        oppdaterWatchKnapp();
+        inlineProgressTimer = setInterval(() => saveInlineProgress(), 5000);
+        saveInlineProgress();
+      }
       showInlineControls(true);
     } catch (error) {
       console.warn("Kunne ikke starte avspillingen på denne enheten.", error);
@@ -686,16 +800,105 @@
     }
   }
 
+  function saveInlineProgress(forceComplete = false, syncToFirebase = false) {
+    const video = inlineVideoElement;
+    if (!video || !inlineProgressId) return;
+
+    const profileIndex = heleProfilArrayet.findIndex(profile => profile?.navn === aktivProfil);
+    const activeIndex = profileIndex >= 0 ? profileIndex : aktivProfilIndex;
+    const profile = heleProfilArrayet[activeIndex];
+    if (!profile) return;
+
+    let updated = false;
+    if (!inlineProgressFinished && Number.isFinite(video.duration) && video.duration > 0) {
+      if (!profile.fremdrift) profile.fremdrift = {};
+      if (!profile.historikk) profile.historikk = {};
+
+      const percent = Number(((video.currentTime / video.duration) * 100).toFixed(1));
+      const ferdig = forceComplete || percent > 96;
+      if (ferdig) {
+        delete profile.fremdrift[inlineProgressId];
+        profile.historikk[navn] = "ferdig";
+        localStorage.removeItem(`progress_${inlineProgressId}`);
+        localStorage.removeItem(`progress_${navn}`);
+        localStorage.removeItem(`${inlineProgressId}-lastPosition`);
+        status = "ferdig";
+        inlineProgressFinished = true;
+        clearInterval(inlineProgressTimer);
+        inlineProgressTimer = null;
+        oppdaterWatchKnapp();
+      } else {
+        const episode = inlineEpisodeData
+          ? data.sesonger?.[inlineEpisodeData.sesong]?.episoder?.[inlineEpisodeData.episode]
+          : null;
+        const sesong = inlineEpisodeData?.sesong;
+        const episodeNr = inlineEpisodeData?.episode;
+        const episodeTittel = episode?.tittel ? `: ${episode.tittel}` : "";
+        const progressTitle = inlineEpisodeData
+          ? `${data.tittel || ""} – S${String(sesong).padStart(2, "0")}E${String(episodeNr).padStart(2, "0")}${episodeTittel}`
+          : data.tittel || "";
+
+        profile.fremdrift[inlineProgressId] = {
+          currentTime: video.currentTime,
+          percent,
+          status: "paabegynt",
+          lastUpdated: Date.now(),
+          sistOppdatert: new Date().toISOString(),
+          tittel: progressTitle,
+          id: inlineProgressId,
+          navn,
+          sesong: sesong ?? null,
+          episode: episodeNr ?? null
+        };
+        profile.historikk[navn] = "påbegynt";
+        status = "påbegynt";
+      }
+      updated = true;
+    }
+
+    if (updated || syncToFirebase) {
+      localStorage.setItem("watch_nordic_profiles_cache", JSON.stringify(heleProfilArrayet));
+    }
+    if (syncToFirebase && currentUser) {
+      const userDocRef = doc(db, "users", currentUser.uid);
+      setDoc(userDocRef, { profiler: heleProfilArrayet }, { merge: true }).catch(error => {
+        console.error("Kunne ikke lagre avspillingsfremdrift:", error);
+      });
+    }
+  }
+
+  function clearInlinePlaybackForNavigation() {
+    if (!inlineVideoElement || !inlinePlaybackKind) return;
+
+    inlineVideoElement.pause();
+    saveInlineProgress(false, true);
+
+    clearTimeout(inlineControlsTimer);
+    inlineControlsTimer = null;
+    clearInterval(inlineProgressTimer);
+    inlineProgressTimer = null;
+    inlineVideoElement.controls = false;
+    inlineVideoElement.removeAttribute("src");
+    inlineVideoElement.load();
+    inlinePlaybackKind = "";
+    inlineProgressId = "";
+    inlineEpisodeData = null;
+    inlineProgressFinished = false;
+  }
+
   function stopInlinePlayback() {
-    const video = document.getElementById("trailerVideo");
+    const video = inlineVideoElement || document.getElementById("trailerVideo");
     const subtitleTrack = document.getElementById("inlineSubtitleTrack");
     const captionsButton = document.getElementById("inlineCaptionsBtn");
     const heroEl = document.querySelector(".hero");
     if (!video || !heroEl) return;
 
+    video.pause();
+    saveInlineProgress(false, true);
     clearTimeout(inlineControlsTimer);
     inlineControlsTimer = null;
-    video.pause();
+    clearInterval(inlineProgressTimer);
+    inlineProgressTimer = null;
     video.controls = false;
     video.removeAttribute("src");
     if (subtitleTrack) {
@@ -717,7 +920,11 @@
       captionsButton.setAttribute("aria-label", "Slå på undertekster");
     }
     if (bgImg) bgImg.style.opacity = "1";
-    if (mobilePlayBtn) mobilePlayBtn.hidden = false;
+    if (mobilePlayBtn) mobilePlayBtn.hidden = !getInlineVideoUrl();
+    inlinePlaybackKind = "";
+    inlineProgressId = "";
+    inlineEpisodeData = null;
+    inlineProgressFinished = false;
   }
 
   function showInlineControls(autoHide) {
@@ -748,7 +955,6 @@
     const playButton = document.getElementById("inlinePlayPauseBtn");
     const muteButton = document.getElementById("inlineMuteBtn");
     const seek = document.getElementById("inlineSeek");
-    const volume = document.getElementById("inlineVolume");
     const currentTime = document.getElementById("inlineCurrentTime");
     const duration = document.getElementById("inlineDuration");
 
@@ -777,7 +983,6 @@
       seek.max = String(total);
       seek.value = String(total ? Math.min(video.currentTime, total) : 0);
     }
-    if (volume) volume.value = String(video.muted ? 0 : video.volume);
     if (currentTime) currentTime.textContent = formatInlineTime(video.currentTime);
     if (duration) duration.textContent = formatInlineTime(video.duration);
   }
@@ -794,7 +999,6 @@
     const captionsButton = document.getElementById("inlineCaptionsBtn");
     const fullscreenButton = document.getElementById("inlineFullscreenBtn");
     const seek = document.getElementById("inlineSeek");
-    const volume = document.getElementById("inlineVolume");
 
     if (playButton) {
       playButton.addEventListener("click", () => {
@@ -837,13 +1041,6 @@
       seek.addEventListener("input", () => {
         const value = Number(seek.value);
         if (Number.isFinite(value)) video.currentTime = value;
-      });
-    }
-    if (volume) {
-      volume.addEventListener("input", () => {
-        video.volume = Number(volume.value);
-        video.muted = video.volume === 0;
-        updateInlinePlayerControls(video);
       });
     }
     if (fullscreenButton) {
@@ -889,8 +1086,14 @@
     document.addEventListener("fullscreenchange", updateFullscreenState);
     video.addEventListener("click", () => showInlineControls(!video.paused));
     video.addEventListener("play", () => showInlineControls(true));
-    video.addEventListener("pause", () => showInlineControls(false));
-    video.addEventListener("ended", () => showInlineControls(false));
+    video.addEventListener("pause", () => {
+      saveInlineProgress();
+      showInlineControls(false);
+    });
+    video.addEventListener("ended", () => {
+      saveInlineProgress(true);
+      showInlineControls(false);
+    });
     if (inlineControls) {
       inlineControls.addEventListener("pointerdown", () => showInlineControls(!video.paused));
     }
@@ -912,6 +1115,46 @@
 
     oppdaterListeKnapp();
     lagreProfilDataTilSkyen();
+  }
+
+  async function handterShareClick() {
+    const url = window.location.href;
+    const shareData = {
+      title: data?.tittel || "Watch Nordic",
+      text: data?.tittel ? `Se ${data.tittel} på Watch Nordic` : "Se på Watch Nordic",
+      url
+    };
+
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share(shareData);
+      } catch (error) {
+        if (error?.name !== "AbortError") {
+          console.error("Kunne ikke dele lenken:", error);
+        }
+      }
+      return;
+    }
+
+    try {
+      if (!navigator.clipboard?.writeText) {
+        window.prompt("Kopier lenken:", url);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      const icon = mobileShareBtn?.querySelector("i");
+      if (icon) icon.className = "fas fa-check";
+      mobileShareBtn?.setAttribute("aria-label", "Lenke kopiert");
+      mobileShareBtn?.setAttribute("title", "Lenke kopiert");
+      setTimeout(() => {
+        if (icon) icon.className = "fas fa-share-nodes";
+        mobileShareBtn?.setAttribute("aria-label", "Del lenke");
+        mobileShareBtn?.setAttribute("title", "Del lenke");
+      }, 1800);
+    } catch (error) {
+      console.error("Kunne ikke kopiere lenken:", error);
+      window.prompt("Kopier lenken:", url);
+    }
   }
 
   /* ==========================================
@@ -1119,6 +1362,14 @@
     const erTelefon = window.innerWidth <= 767;
 
     if (erTelefon) {
+      const harTrailer = typeof data.trailer === "string"
+        && data.trailer.trim() !== ""
+        && erTryggUrl(data.trailer);
+      if (mobileTrailerBtn) {
+        mobileTrailerBtn.disabled = !harTrailer;
+        mobileTrailerBtn.setAttribute("aria-label", harTrailer ? "Spill av trailer" : "Trailer ikke tilgjengelig");
+        mobileTrailerBtn.setAttribute("title", harTrailer ? "Trailer" : "Trailer ikke tilgjengelig");
+      }
       if (trailerVideo) {
         trailerVideo.pause();
         trailerVideo.removeAttribute("src");
