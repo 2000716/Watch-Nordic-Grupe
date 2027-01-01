@@ -267,9 +267,11 @@ async function tilbakeTilKonto() {
     profiler[aktivProfilIndex].profilvalgId = valgtProfilvalg.id;
     localStorage.setItem("watch_nordic_profiles_cache", JSON.stringify(profiler));
 
-    if (localStorage.getItem("aktivProfilIndex") === String(aktivProfilIndex)) {
+    const activeProfileIndex = Number.parseInt(localStorage.getItem("aktivProfilIndex") || "0", 10) || 0;
+    if (activeProfileIndex === aktivProfilIndex) {
       localStorage.setItem("profilbilde", valgtProfilvalg.bilde);
       localStorage.setItem("profilfarge", valgtProfilvalg.farge);
+      window.dispatchEvent(new Event("watchnordic:profile-updated"));
     }
 
     if (docRef) {

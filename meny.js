@@ -28,13 +28,24 @@ function updateActiveLinks() {
 }
 
 function updateProfileImage() {
-  const savedImage = localStorage.getItem("profilbilde");
-  const image = document.getElementById("menyProfilbilde");
-  if (!image) return;
+  let savedImage = localStorage.getItem("profilbilde");
+  if (!savedImage || savedImage === "null" || savedImage === "undefined" || !savedImage.trim()) {
+    try {
+      const profiles = JSON.parse(localStorage.getItem("watch_nordic_profiles_cache") || "[]");
+      const activeIndex = Number.parseInt(localStorage.getItem("aktivProfilIndex") || "0", 10) || 0;
+      savedImage = profiles[activeIndex]?.bilde || "";
+      if (savedImage) localStorage.setItem("profilbilde", savedImage);
+    } catch (error) {
+      console.error("Kunne ikke lese profilbildet fra profilbufferen:", error);
+    }
+  }
 
-  image.src = savedImage && savedImage !== "null" && savedImage !== "undefined" && savedImage.trim()
+  const imageUrl = savedImage && savedImage !== "null" && savedImage !== "undefined" && savedImage.trim()
     ? savedImage
     : "https://res.cloudinary.com/ocv4zhpk/image/upload/v1785856037/Muffins_profil_100_k1qd4h.png";
+  document.querySelectorAll(".profil-avatar-img").forEach(image => {
+    image.src = imageUrl;
+  });
 }
 
 function initNav() {
@@ -48,6 +59,12 @@ if (!window.__watchNordicNavListeners) {
     updateActiveLinks();
     updateNavState();
     updateProfileImage();
+  });
+  window.addEventListener("watchnordic:profile-updated", updateProfileImage);
+  window.addEventListener("storage", event => {
+    if (["profilbilde", "watch_nordic_profiles_cache", "aktivProfilIndex"].includes(event.key)) {
+      updateProfileImage();
+    }
   });
 
   let ticking = false;
