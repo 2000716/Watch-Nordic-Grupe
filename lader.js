@@ -52,7 +52,10 @@
       return Promise.resolve();
     }
 
-    return Promise.all(løfter);
+    return Promise.race([
+      Promise.all(løfter),
+      new Promise((resolve) => setTimeout(resolve, 8000))
+    ]);
   }
 
   function skjulLoader() {

@@ -105,7 +105,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      display: none;
+      display: none !important;
       z-index: 0;
     }
 
@@ -410,9 +410,9 @@
       display: flex;
       flex-direction: row;
       gap: 40px; 
-      padding: 20px 70px; 
-      overflow-x: auto;
-      overflow-y: visible;
+      padding: 20px 70px 20px 70px;
+      overflow-x: auto !important;
+      overflow-y: visible !important;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
@@ -810,7 +810,7 @@
       /* TOP 10 GALLERI (MOBIL) */
       .gallery-section .top10-gallery {
         overflow-y: visible !important;
-        padding-left: 16px !important;
+        padding: 4px 24px 12px 24px !important;
       }
 
       .gallery-section .top10-item {
@@ -1043,6 +1043,13 @@
 
 .managed-gallery-section.managed-gallery-top10 .image-gallery {
   gap: 30px;
+}
+
+.gallery-section.managed-gallery-section .top10-gallery,
+.managed-gallery-section.managed-gallery-top10 .image-gallery {
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  overscroll-behavior-x: contain;
 }
 
 .managed-gallery-section.managed-gallery-top10 .image-gallery > .managed-top10-item {

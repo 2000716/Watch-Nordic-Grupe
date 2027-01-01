@@ -257,11 +257,10 @@
         bilde.onerror = () => {
           if (renderId === bannerRenderId) bilde.style.display = "none";
         };
-        bilde.src = escapeHTML(
+        bilde.src =
           erMobil
             ? (film.bannerMobil || film.banner)
-            : (film.banner || film.bannerMobil)
-        );
+            : (film.banner || film.bannerMobil);
         bilde.style.display = "block";
       }
 
@@ -294,7 +293,7 @@
               titleElement.style.display = "block";
             }
           };
-          logo.src = escapeHTML(film.logo);
+          logo.src = film.logo;
           logo.alt = film.tittel || "Film- eller serielogo";
           logo.style.display = "block";
           if (titleElement) titleElement.style.display = "none";
@@ -359,39 +358,33 @@
         };
       }
 
-      bannerTimer = setTimeout(() => {
-        if (renderId !== bannerRenderId || !film.trailer || !video || !bilde) return;
-
-        const visStillbilde = () => {
-          if (renderId !== bannerRenderId) return;
-          video.style.display = "none";
-          bilde.style.display = bilde.naturalWidth > 0 ? "block" : "none";
-        };
-
-        video.onplaying = () => {
-          if (renderId !== bannerRenderId) return;
-          video.style.display = "block";
-          bilde.style.display = "none";
-        };
-        video.onended = visStillbilde;
-        video.onerror = visStillbilde;
-
-        video.src = escapeHTML(film.trailer);
-        video.load();
-        const playPromise = video.play();
-        if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch((err) => {
-            visStillbilde();
-            console.log("Auto-play hindret av nettleser:", err);
-          });
-        }
-      }, 5000);
     } catch (err) {
       console.error("Feil i oppdaterBanner:", err);
     }
   }
 
   window.addEventListener("resize", oppdaterBanner);
+
+  function ryddeBannerVedNavigasjon() {
+    bannerRenderId++;
+    if (bannerTimer) {
+      clearTimeout(bannerTimer);
+      bannerTimer = null;
+    }
+
+    const video = document.getElementById("banner-video");
+    if (video) {
+      video.pause();
+      video.onplaying = null;
+      video.onended = null;
+      video.onerror = null;
+      video.removeAttribute("src");
+      video.load();
+      video.style.display = "none";
+    }
+  }
+
+  window.addEventListener("spa:leave", ryddeBannerVedNavigasjon);
 
   // ==================== GALLERIPILER LOGIKK ==================== //
   function oppdaterAlleGalleripiler() {
