@@ -52,6 +52,102 @@
     }
   }
 
+  function visBeskrivelsePopup(fullText, title = "", detailData = null) {
+    const trigger = document.activeElement;
+    const overlay = document.createElement("div");
+    overlay.className = "popup-overlay";
+
+    const popupBox = document.createElement("div");
+    popupBox.className = "popup-box";
+    popupBox.setAttribute("role", "dialog");
+    popupBox.setAttribute("aria-modal", "true");
+    popupBox.setAttribute("aria-label", title || "Beskrivelse");
+    popupBox.setAttribute("tabindex", "-1");
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "close-btn";
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Lukk beskrivelse");
+    closeBtn.textContent = "×";
+
+    const heading = document.createElement("h2");
+    heading.className = "description-popup-title";
+    heading.textContent = title || "Beskrivelse";
+
+    const metadata = Array.isArray(detailData?.metadata)
+      ? detailData.metadata.filter(item => typeof item === "string" && item.trim()).join(" • ")
+      : "";
+    const metadataText = document.createElement("p");
+    metadataText.className = "description-popup-metadata";
+    metadataText.textContent = metadata;
+
+    const toText = value => {
+      if (Array.isArray(value)) return value.filter(item => typeof item === "string" && item.trim()).join(", ");
+      return typeof value === "string" ? value.trim() : "";
+    };
+    const audioLanguages = (Array.isArray(detailData?.audioLanguages) ? detailData.audioLanguages : [])
+      .map(language => typeof language === "string" ? language : language.label || language.code)
+      .filter(Boolean);
+    const infoValues = [
+      ["Studio", toText(detailData?.studio)],
+      ["Utgivelsesår", toText(detailData?.utgivelsesaar) || toText(detailData?.metadata?.[0])],
+      ["Lengde", toText(detailData?.lengde) || toText(detailData?.metadata?.[3])],
+      ["Aldersgrense", toText(detailData?.aldersgrense) || toText(detailData?.metadata?.[1])],
+      ["Opphavsregion", toText(detailData?.opphavsregion)],
+      ["Språk", toText(detailData?.sprak) || audioLanguages.join(", ")]
+    ];
+    const infoSection = document.createElement("section");
+    infoSection.className = "description-popup-info";
+    const infoHeading = document.createElement("h3");
+    infoHeading.textContent = "Informasjon";
+    const infoList = document.createElement("dl");
+    infoList.className = "description-popup-info-list";
+    infoValues.forEach(([label, value]) => {
+      const row = document.createElement("div");
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      description.textContent = value || "Ikke oppgitt";
+      row.append(term, description);
+      infoList.appendChild(row);
+    });
+    infoSection.append(infoHeading, infoList);
+
+    const descriptionHeading = document.createElement("h3");
+    descriptionHeading.className = "description-popup-description-heading";
+    descriptionHeading.textContent = "Beskrivelse";
+    const textPara = document.createElement("p");
+    textPara.className = "description-popup-text";
+    textPara.textContent = fullText;
+
+    if (metadata) {
+      popupBox.append(closeBtn, heading, metadataText, infoSection, descriptionHeading, textPara);
+    } else {
+      popupBox.append(closeBtn, heading, infoSection, descriptionHeading, textPara);
+    }
+    overlay.appendChild(popupBox);
+
+    const closePopup = () => {
+      closeBtn.removeEventListener("click", closePopup);
+      overlay.removeEventListener("click", handleOverlayClick);
+      document.removeEventListener("keydown", handleKeydown);
+      overlay.remove();
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+    const handleOverlayClick = event => {
+      if (event.target === overlay) closePopup();
+    };
+    const handleKeydown = event => {
+      if (event.key === "Escape") closePopup();
+    };
+
+    closeBtn.addEventListener("click", closePopup);
+    overlay.addEventListener("click", handleOverlayClick);
+    document.addEventListener("keydown", handleKeydown);
+    document.body.appendChild(overlay);
+    closeBtn.focus();
+  }
+
   function isCurrentDetail() {
     const route = window.location.hash.replace(/^#\/?/, "").split(/[?&]/, 1)[0];
     return route === "detail" && new URLSearchParams(window.location.search).get("navn") === navn;
@@ -219,42 +315,7 @@
         moreBtn.textContent = "Mer";
         descEl.appendChild(moreBtn);
 
-        moreBtn.addEventListener("click", () => {
-          const overlay = document.createElement("div");
-          overlay.className = "popup-overlay";
-          
-          const popupBox = document.createElement("div");
-          popupBox.className = "popup-box";
-
-          const closeBtn = document.createElement("button");
-          closeBtn.className = "close-btn";
-          closeBtn.type = "button";
-          closeBtn.setAttribute("aria-label", "Lukk beskrivelse");
-          closeBtn.textContent = "×";
-
-          const textPara = document.createElement("p");
-          textPara.textContent = fullText;
-
-          popupBox.appendChild(closeBtn);
-          popupBox.appendChild(textPara);
-          overlay.appendChild(popupBox);
-
-          document.body.appendChild(overlay);
-          
-          // OPPRYDDING: Forhindrer minnelekkasje ved opprydding av listeners
-          const lukkModal = () => {
-            closeBtn.removeEventListener("click", lukkModal);
-            overlay.removeEventListener("click", overlayClick);
-            overlay.remove();
-          };
-
-          const overlayClick = (e) => {
-            if (e.target === overlay) lukkModal();
-          };
-
-          closeBtn.addEventListener("click", lukkModal);
-          overlay.addEventListener("click", overlayClick);
-        });
+        moreBtn.addEventListener("click", () => visBeskrivelsePopup(fullText, data.tittel || "", data));
       } else {
         descEl.textContent = fullText;
       }
@@ -280,7 +341,7 @@
       }
     }
 
-    // Skuespillere & Lisens
+    // Skuespillere
     const castInfoEl = document.querySelector(".cast-info");
     if (castInfoEl) {
       castInfoEl.replaceChildren();
@@ -1418,11 +1479,6 @@
       if (Array.isArray(value)) return value.filter(item => typeof item === "string" && item.trim()).join(", ");
       return typeof value === "string" ? value.trim() : "";
     };
-    const formattedRelease = toText(data.utgitt);
-    const releaseDate = formattedRelease ? new Date(formattedRelease) : null;
-    const releaseText = releaseDate && !Number.isNaN(releaseDate.getTime())
-      ? releaseDate.toLocaleDateString("no-NO", { day: "numeric", month: "long", year: "numeric" })
-      : (formattedRelease || toText(metadata[0]));
     const audio = (Array.isArray(data.audioLanguages) ? data.audioLanguages : [])
       .map(language => typeof language === "string" ? language : language.label || language.code)
       .filter(Boolean);
@@ -1430,11 +1486,10 @@
       || audio.join(", ");
     const values = [
       ["Studio", toText(data.studio)],
-      ["Utgitt", releaseText],
+      ["Utgivelsesår", toText(data.utgivelsesaar) || toText(metadata[0])],
       ["Lengde", toText(data.lengde) || toText(metadata[3])],
       ["Aldersgrense", toText(data.aldersgrense) || toText(metadata[1])],
       ["Opphavsregion", toText(data.opphavsregion)],
-      ...(toText(data.lisens) ? [["Lisens", toText(data.lisens)]] : []),
       ["Språk", languageText]
     ];
 
@@ -1446,20 +1501,78 @@
       const description = document.createElement("dd");
       description.textContent = value || "Ikke oppgitt";
 
-      if (label === "Lisens" && value && data.kilde && erTryggUrl(data.kilde)) {
-        const link = document.createElement("a");
-        link.href = data.kilde;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = value;
-        description.replaceChildren(link);
-      }
-
       row.append(term, description);
       facts.appendChild(row);
     });
 
     section.appendChild(facts);
+
+    const cards = document.createElement("div");
+    cards.className = "detail-info-cards";
+
+    const titleCard = document.createElement("article");
+    titleCard.className = "detail-info-card";
+    const title = document.createElement("h4");
+    title.textContent = data.tittel || "";
+    const metadataText = document.createElement("p");
+    metadataText.className = "detail-info-metadata";
+    metadataText.textContent = metadata
+      .filter(item => typeof item === "string" && item.trim())
+      .join(" • ");
+    const overview = document.createElement("p");
+    overview.className = "detail-info-description";
+    const fullDescription = data.beskrivelse || "";
+    const descriptionWords = fullDescription.trim().split(/\s+/).filter(Boolean);
+    const descriptionLimit = 18;
+    if (descriptionWords.length > descriptionLimit) {
+      overview.textContent = `${descriptionWords.slice(0, descriptionLimit).join(" ")}… `;
+      const moreLabel = document.createElement("span");
+      moreLabel.className = "more-btn detail-info-more";
+      moreLabel.textContent = "Mer";
+      overview.appendChild(moreLabel);
+      titleCard.setAttribute("role", "button");
+      titleCard.tabIndex = 0;
+      titleCard.setAttribute("aria-label", `Les hele beskrivelsen av ${data.tittel || "filmen"}`);
+      const openDescription = () => {
+        titleCard.focus();
+        visBeskrivelsePopup(fullDescription, data.tittel || "Beskrivelse", data);
+      };
+      titleCard.addEventListener("click", openDescription);
+      titleCard.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openDescription();
+        }
+      });
+    } else {
+      overview.textContent = fullDescription;
+    }
+    titleCard.append(title, metadataText, overview);
+
+    const devicesCard = document.createElement("article");
+    devicesCard.className = "detail-info-card";
+    const devicesHeading = document.createElement("h3");
+    devicesHeading.textContent = "Kan sees på";
+    const devices = document.createElement("ul");
+    devices.className = "detail-supported-devices";
+    [
+      ["fas fa-mobile-screen-button", "Telefon"],
+      ["fas fa-tablet-screen-button", "iPad"],
+      ["fas fa-desktop", "PC"]
+    ].forEach(([iconClass, label]) => {
+      const item = document.createElement("li");
+      const icon = document.createElement("i");
+      icon.className = iconClass;
+      icon.setAttribute("aria-hidden", "true");
+      const deviceName = document.createElement("span");
+      deviceName.textContent = label;
+      item.append(icon, deviceName);
+      devices.appendChild(item);
+    });
+    devicesCard.append(devicesHeading, devices);
+
+    cards.append(titleCard, devicesCard);
+    section.appendChild(cards);
     container.insertBefore(section, container.firstChild);
   }
 

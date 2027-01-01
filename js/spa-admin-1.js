@@ -152,15 +152,11 @@
 
     function oppdaterBlenderLisens() {
         const inpLisens = document.getElementById("inpLisens");
-        const inpTittel = document.getElementById("inpTittel");
         const inpBlenderFilm = document.getElementById("inpBlenderFilm");
-        if (!inpLisens || !inpTittel || !inpBlenderFilm) return;
+        if (!inpLisens || !inpBlenderFilm) return;
 
         if (inpBlenderFilm.checked) {
-            const tittel = inpTittel.value.trim();
-            inpLisens.value = tittel
-                ? `«${tittel}» er lisensiert av Blender Foundation under den Creative Commons-lisensen som gjelder for denne produksjonen.`
-                : "«FILMTITTEL» er lisensiert av Blender Foundation under den Creative Commons-lisensen som gjelder for denne produksjonen.";
+            inpLisens.value = "Creative Commons-lisens";
             inpLisens.readOnly = true;
         } else {
             inpLisens.readOnly = false;
@@ -966,7 +962,6 @@
         document.getElementById("inpSkuespillere").value = data.skuespillere || "";
         document.getElementById("inpMedvirkende").value = JSON.stringify(data.medvirkende || []);
         document.getElementById("inpStudio").value = Array.isArray(data.studio) ? data.studio.join(", ") : (data.studio || "");
-        document.getElementById("inpUtgitt").value = data.utgitt || "";
         document.getElementById("inpOpphavsregion").value = Array.isArray(data.opphavsregion) ? data.opphavsregion.join(", ") : (data.opphavsregion || "");
         document.getElementById("inpSprak").value = Array.isArray(data.sprak) ? data.sprak.join(", ") : (data.sprak || "");
         document.getElementById("inpLisens").value = data.lisens || "";
@@ -977,10 +972,11 @@
         document.getElementById("inpBlenderFilm").checked = erBlenderFilm;
         oppdaterBlenderLisens();
 
+        document.getElementById("metaAar").value = data.utgivelsesaar || "";
         document.getElementById("metaAldersgrense").value = data.aldersgrense || "";
         document.getElementById("metaVarighet").value = data.lengde || "";
         if (data.metadata && Array.isArray(data.metadata)) {
-            document.getElementById("metaAar").value = data.metadata[0] || "";
+            document.getElementById("metaAar").value = data.utgivelsesaar || data.metadata[0] || "";
             document.getElementById("metaAldersgrense").value = data.aldersgrense || data.metadata[1] || "";
             document.getElementById("metaSjanger").value = data.metadata[2] || "";
             document.getElementById("metaVarighet").value = data.lengde || data.metadata[3] || "";
@@ -1055,13 +1051,13 @@
             posterVertikal: document.getElementById("inpPosterVertikal").value.trim(),
             beskrivelse: document.getElementById("inpBeskrivelse").value.trim(),
             metadata: metadataArray,
+            utgivelsesaar: document.getElementById("metaAar").value.trim(),
             aldersgrense: document.getElementById("metaAldersgrense").value.trim(),
             lengde: document.getElementById("metaVarighet").value.trim(),
             skuespillere: document.getElementById("inpSkuespillere").value.trim(),
             regissor: document.getElementById("inpRegissor").value.trim(),
             medvirkende,
             studio: document.getElementById("inpStudio").value.trim(),
-            utgitt: document.getElementById("inpUtgitt").value.trim(),
             opphavsregion: document.getElementById("inpOpphavsregion").value.trim(),
             sprak: document.getElementById("inpSprak").value.trim(),
             lisens: document.getElementById("inpLisens").value.trim(),
@@ -1288,7 +1284,6 @@
 
         const releaseDate = details.release_date || details.first_air_date || "";
         document.getElementById("metaAar").value = releaseDate.slice(0, 4);
-        document.getElementById("inpUtgitt").value = releaseDate;
         document.getElementById("inpStudio").value = (details.production_companies || [])
             .map(company => company.name)
             .filter(Boolean)
@@ -1508,5 +1503,4 @@
         searchInternetArchive();
     });
 
-    document.getElementById("inpTittel")?.addEventListener("input", oppdaterBlenderLisens);
     document.getElementById("inpBlenderFilm")?.addEventListener("change", oppdaterBlenderLisens);
