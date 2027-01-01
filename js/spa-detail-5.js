@@ -312,7 +312,7 @@
     if (watchBtn) watchBtn.addEventListener("click", handterWatchClick);
     if (addToListBtn) addToListBtn.addEventListener("click", handterListClick);
     if (mobileAddToListBtn) mobileAddToListBtn.addEventListener("click", handterListClick);
-    if (mobileTrailerBtn) mobileTrailerBtn.addEventListener("click", () => startInlinePlayback(true));
+    if (mobileTrailerBtn) mobileTrailerBtn.addEventListener("click", openYouTubeTrailer);
     if (mobileShareBtn) mobileShareBtn.addEventListener("click", handterShareClick);
     if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", () => startInlinePlayback(false));
     initInlinePlayerControls();
@@ -701,7 +701,7 @@
         || host === "youtu.be"
         || host.endsWith(".youtu.be");
       return url.protocol === "https:" && isYouTubeHost ? url.href : "";
-    } catch (error) {
+    } catch {
       return "";
     }
   }
@@ -1362,9 +1362,7 @@
     const erTelefon = window.innerWidth <= 767;
 
     if (erTelefon) {
-      const harTrailer = typeof data.trailer === "string"
-        && data.trailer.trim() !== ""
-        && erTryggUrl(data.trailer);
+      const harTrailer = Boolean(getYouTubeTrailerUrl());
       if (mobileTrailerBtn) {
         mobileTrailerBtn.disabled = !harTrailer;
         mobileTrailerBtn.setAttribute("aria-label", harTrailer ? "Spill av trailer" : "Trailer ikke tilgjengelig");
