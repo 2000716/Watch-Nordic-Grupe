@@ -51,6 +51,8 @@
   let unsubscribeProfileListener = null;
   let unsubscribeGalleryListener = null;
   let unsubscribePageListener = null;
+  let unsubscribeMovieListener = null;
+  let unsubscribeSeriesListener = null;
   let bannerTimer = null; // SIKKERHET: Unngår overlappende timere på resize
 
   function oppdaterMenyProfilVisning(bildeUrl, profilNavn, farge) {
@@ -741,7 +743,15 @@
           if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return false;
           return true;
         })
-        .sort(([, a], [, b]) => new Date(b.publishDate || 0).getTime() - new Date(a.publishDate || 0).getTime())
+        .sort(([idA], [idB]) => {
+          const today = new Date();
+          const seed = today.getFullYear() * 1000 + today.getMonth() * 50 + today.getDate();
+          const seededRandom = (value) => {
+            const x = Math.sin(value) * 10000;
+            return x - Math.floor(x);
+          };
+          return seededRandom(seed + idA.length) - seededRandom(seed + idB.length);
+        })
         .slice(0, 10);
 
       if (fallbackEntries.length > 0) {
@@ -1002,6 +1012,8 @@ function renderContinueWatching() {
     if (unsubscribeGalleryListener && unsubscribePageListener) return;
     if (unsubscribeGalleryListener) unsubscribeGalleryListener();
     if (unsubscribePageListener) unsubscribePageListener();
+    if (unsubscribeMovieListener) unsubscribeMovieListener();
+    if (unsubscribeSeriesListener) unsubscribeSeriesListener();
 
     unsubscribeGalleryListener = onSnapshot(collection(db, "gallerier"), snapshot => {
       gallerier = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()]));
@@ -1017,6 +1029,22 @@ function renderContinueWatching() {
       if (window.location.hash.replace(/^#\/?/, "").split(/[?&]/, 1)[0] === "home") byggSiden();
     }, error => {
       console.error("Kunne ikke synkronisere menysider i sanntid:", error);
+    });
+
+    unsubscribeMovieListener = onSnapshot(collection(db, "filmer"), snapshot => {
+      filmer = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()]));
+      localStorage.setItem("watch_nordic_filmer_cache", JSON.stringify(filmer));
+      if (window.location.hash.replace(/^#\/?/, "").split(/[?&]/, 1)[0] === "home") byggSiden();
+    }, error => {
+      console.error("Kunne ikke synkronisere filmer i sanntid:", error);
+    });
+
+    unsubscribeSeriesListener = onSnapshot(collection(db, "serier"), snapshot => {
+      serier = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()]));
+      localStorage.setItem("watch_nordic_serier_cache", JSON.stringify(serier));
+      if (window.location.hash.replace(/^#\/?/, "").split(/[?&]/, 1)[0] === "home") byggSiden();
+    }, error => {
+      console.error("Kunne ikke synkronisere serier i sanntid:", error);
     });
   }
 
