@@ -966,15 +966,35 @@
     .background-image,
     .background-video {
       filter: brightness(.58);
-      border-top: 4px solid #00ffcc;
-      border-bottom: 4px solid #00ffcc;
+    }
+
+    .overlay {
+      pointer-events: none;
+    }
+
+    .overlay::before,
+    .overlay::after {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 5px;
+      background: #00ffcc;
+      content: "";
+    }
+
+    .overlay::before {
+      top: 0;
+    }
+
+    .overlay::after {
+      bottom: 0;
     }
 
     .mobile-play-button {
       position: absolute;
       top: 35vh;
       left: 50%;
-      z-index: 3;
+      z-index: 10 !important;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -983,10 +1003,11 @@
       padding: 0;
       border: 0;
       background: transparent;
-      color: #a8ff9e;
+      color: #c9ff7a;
       transform: translate(-50%, -50%);
       cursor: pointer;
       filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .8));
+      pointer-events: auto;
     }
 
     .mobile-play-button i {
@@ -1013,7 +1034,8 @@
     }
 
     .hero.inline-playing .overlay {
-      display: none !important;
+      display: block !important;
+      background: transparent !important;
     }
 
     .logo-container {
