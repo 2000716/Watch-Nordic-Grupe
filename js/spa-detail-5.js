@@ -294,17 +294,21 @@
       pCreator.textContent = `${castLabel}: ${data.skapere || data.regissor || "Ukjent"}`;
       castInfoEl.appendChild(pCreator);
 
-      if (data.lisens && data.kilde && erTryggUrl(data.kilde)) {
+      if (data.lisens) {
         const pLicence = document.createElement("p");
         pLicence.textContent = "Lisens: ";
-        const aLicence = document.createElement("a");
-        aLicence.href = data.kilde;
-        aLicence.target = "_blank";
-        aLicence.rel = "noopener noreferrer";
-        aLicence.style.color = "#aaa";
-        aLicence.style.textDecoration = "none";
-        aLicence.textContent = data.lisens;
-        pLicence.appendChild(aLicence);
+        if (data.kilde && erTryggUrl(data.kilde)) {
+          const aLicence = document.createElement("a");
+          aLicence.href = data.kilde;
+          aLicence.target = "_blank";
+          aLicence.rel = "noopener noreferrer";
+          aLicence.style.color = "#aaa";
+          aLicence.style.textDecoration = "none";
+          aLicence.textContent = data.lisens;
+          pLicence.appendChild(aLicence);
+        } else {
+          pLicence.append(document.createTextNode(data.lisens));
+        }
         castInfoEl.appendChild(pLicence);
       }
     }

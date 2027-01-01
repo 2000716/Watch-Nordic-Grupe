@@ -150,6 +150,23 @@
         }
     }
 
+    function oppdaterBlenderLisens() {
+        const inpLisens = document.getElementById("inpLisens");
+        const inpTittel = document.getElementById("inpTittel");
+        const inpBlenderFilm = document.getElementById("inpBlenderFilm");
+        if (!inpLisens || !inpTittel || !inpBlenderFilm) return;
+
+        if (inpBlenderFilm.checked) {
+            const tittel = inpTittel.value.trim();
+            inpLisens.value = tittel
+                ? `«${tittel}» er lisensiert av Blender Foundation under den Creative Commons-lisensen som gjelder for denne produksjonen.`
+                : "«FILMTITTEL» er lisensiert av Blender Foundation under den Creative Commons-lisensen som gjelder for denne produksjonen.";
+            inpLisens.readOnly = true;
+        } else {
+            inpLisens.readOnly = false;
+        }
+    }
+
     function innholdErPublisert(item) {
         return item.publisert !== false;
     }
@@ -760,6 +777,8 @@
             if(input.id !== 'inpType') input.value = "";
         });
         document.getElementById("inpVisIBanner").checked = false;
+        document.getElementById("inpBlenderFilm").checked = false;
+        document.getElementById("inpLisens").readOnly = false;
         document.getElementById("sesongContainer").innerHTML = "";
         forberedSkjemaDatoer();
         byttInnholdsType();
@@ -954,6 +973,12 @@
         document.getElementById("inpRegissor").value = data.regissor || "";
         document.getElementById("inpSkuespillere").value = data.skuespillere || "";
         document.getElementById("inpLisens").value = data.lisens || "";
+        const erBlenderFilm = samling === "filmer" && (
+            String(data.kilde || "").includes("blender.org") ||
+            String(data.lisens || "").toLowerCase().includes("blender")
+        );
+        document.getElementById("inpBlenderFilm").checked = erBlenderFilm;
+        oppdaterBlenderLisens();
 
         if (data.metadata && Array.isArray(data.metadata)) {
             document.getElementById("metaAar").value = data.metadata[0] || "";
@@ -1036,6 +1061,11 @@
         obj.publisert = document.getElementById("inpId").hasAttribute("data-redigerer")
             ? (eksisterendeInnhold ? innholdErPublisert(eksisterendeInnhold) : true)
             : false;
+        if (samling === "filmer" && document.getElementById("inpBlenderFilm").checked) {
+            obj.kilde = "https://studio.blender.org/";
+        } else if (eksisterendeInnhold?.kilde) {
+            obj.kilde = eksisterendeInnhold.kilde;
+        }
         if (obj.visIBanner && !obj.banner && !obj.bannerMobil) {
             visMelding("Legg til et bannerbilde før du slår på hovedbanneret.", "error");
             return;
@@ -1435,3 +1465,6 @@
         event.preventDefault();
         searchInternetArchive();
     });
+
+    document.getElementById("inpTittel")?.addEventListener("input", oppdaterBlenderLisens);
+    document.getElementById("inpBlenderFilm")?.addEventListener("change", oppdaterBlenderLisens);
