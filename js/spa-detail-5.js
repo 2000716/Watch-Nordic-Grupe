@@ -24,6 +24,7 @@
   let watchBtn, addToListBtn, mobileAddToListBtn, mobileTrailerBtn, mobileShareBtn, trailerModal, trailerFrame, trailerCloseBtn, bgImg, mobilePlayBtn, inlineControls, inlineVideoLoader;
   let inlineControlsTimer = null;
   let inlineProgressTimer = null;
+  let inlineVideoLoaderTimer = null;
   let inlineVideoElement = null;
   let inlinePlaybackKind = "";
   let inlineProgressId = "";
@@ -853,9 +854,23 @@
   }
 
   function setInlineVideoLoading(isLoading) {
-    if (inlineVideoLoader) {
-      inlineVideoLoader.hidden = !isLoading || window.innerWidth > 767;
-    }
+    if (!inlineVideoLoader) return;
+
+    clearTimeout(inlineVideoLoaderTimer);
+    inlineVideoLoaderTimer = null;
+    inlineVideoLoader.hidden = true;
+    if (!isLoading || window.innerWidth > 767 || inlinePlaybackKind !== "content" || !inlineVideoElement) return;
+
+    const video = inlineVideoElement;
+    inlineVideoLoaderTimer = setTimeout(() => {
+      inlineVideoLoaderTimer = null;
+      const stillBuffering = inlinePlaybackKind === "content"
+        && inlineVideoElement === video
+        && !video.paused
+        && !video.ended
+        && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+      inlineVideoLoader.hidden = !stillBuffering;
+    }, 800);
   }
 
   function getYouTubeTrailerId() {
