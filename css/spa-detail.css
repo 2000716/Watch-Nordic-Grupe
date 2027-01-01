@@ -963,8 +963,11 @@
   }
 
   @media (max-width: 767px) {
-    .background-image {
+    .background-image,
+    .background-video {
       filter: brightness(.58);
+      border-top: 4px solid #00ffcc;
+      border-bottom: 4px solid #00ffcc;
     }
 
     .mobile-play-button {
@@ -973,28 +976,22 @@
       left: 50%;
       z-index: 3;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 9px;
-      width: 104px;
-      height: 104px;
+      width: 88px;
+      height: 88px;
       padding: 0;
       border: 0;
-      border-radius: 50%;
-      background: #00ffcc;
-      color: #050f11;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 700;
+      background: transparent;
+      color: #a8ff9e;
       transform: translate(-50%, -50%);
       cursor: pointer;
-      box-shadow: 0 0 32px rgba(0, 255, 204, .28);
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .8));
     }
 
     .mobile-play-button i {
-      font-size: 30px;
-      margin-left: 4px;
+      font-size: 76px;
+      line-height: 1;
     }
 
     .mobile-play-button:disabled {
