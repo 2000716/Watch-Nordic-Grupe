@@ -636,6 +636,7 @@
     const card = createGalleryItem(id, item, type);
     card.classList.remove("gallery-item");
     card.classList.add("top10-item", "managed-top10-item");
+    card.querySelector(".image-overlay")?.remove();
     const image = card.querySelector("img");
     const poster = item.posterVertikal || item.poster || item.bilde || "";
     if (image && poster) image.src = poster;
