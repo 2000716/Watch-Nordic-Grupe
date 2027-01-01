@@ -53,9 +53,20 @@ function getViewCacheKey(route, params) {
 function getRouteFromLocation() {
   const hash = window.location.hash.replace(/^#\/?/, "");
   const hashRoute = hash.split(/[?&]/, 1)[0];
+  const file = decodeURIComponent(window.location.pathname.split("/").pop()).toLowerCase();
 
   if (templates.has(hashRoute)) {
-    return { route: hashRoute, params: new URLSearchParams(window.location.search) };
+    const params = new URLSearchParams(window.location.search);
+    if (hashRoute === "home" && file === "serier.html") {
+      return { route: hashRoute, params, section: "managed-gallery:serier" };
+    }
+    if (hashRoute === "home" && file === "nyheter.html") {
+      return { route: hashRoute, params, section: "managed-gallery:alle" };
+    }
+    if (hashRoute === "home" && file === "film.html") {
+      return { route: hashRoute, params, section: "managed-gallery:filmer" };
+    }
+    return { route: hashRoute, params };
   }
 
   if (hashRoute.startsWith("film-")) {
@@ -63,9 +74,18 @@ function getRouteFromLocation() {
     return { route: "detail", params: new URLSearchParams({ navn: id }) };
   }
 
-  const file = decodeURIComponent(window.location.pathname.split("/").pop()).toLowerCase();
   const route = routeByFile.get(file) || "welcome";
-  return { route, params: new URLSearchParams(window.location.search) };
+  const params = new URLSearchParams(window.location.search);
+  if (file === "serier.html") {
+    return { route, params, section: "managed-gallery:serier" };
+  }
+  if (file === "nyheter.html") {
+    return { route, params, section: "managed-gallery:alle" };
+  }
+  if (file === "film.html") {
+    return { route: "home", params, section: "managed-gallery:filmer" };
+  }
+  return { route, params };
 }
 
 function resolveTarget(target) {
@@ -414,9 +434,9 @@ for (const eventName of ["pointerover", "focusin"]) {
 }
 
 window.addEventListener("popstate", () => {
-  const { route, params } = getRouteFromLocation();
-  render(route, params);
+  const { route, params, section } = getRouteFromLocation();
+  render(route, params, section);
 });
 
 const initial = getRouteFromLocation();
-render(initial.route, initial.params);
+render(initial.route, initial.params, initial.section);

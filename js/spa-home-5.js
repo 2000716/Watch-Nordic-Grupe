@@ -49,6 +49,8 @@
   let registrertBruker = null;
   let heleProfilArrayet = [];
   let unsubscribeProfileListener = null;
+  let unsubscribeGalleryListener = null;
+  let unsubscribePageListener = null;
   let bannerTimer = null; // SIKKERHET: Unngår overlappende timere på resize
 
   function oppdaterMenyProfilVisning(bildeUrl, profilNavn, farge) {
@@ -721,6 +723,7 @@
     const valgtSideId = new URLSearchParams(window.location.search).get("side");
     const valgtSide = aktiveSider.find(([id]) => id === valgtSideId)?.[1];
     let valgtSeksjon = null;
+    const harTopp10Galleri = aktiveGallerier.some(([, galleri]) => galleri.visningsformat === "top10");
 
     aktiveGallerier.forEach(([id, galleri]) => {
       const section = lagAdministrertGalleri(galleri, id);
@@ -728,6 +731,49 @@
       main.appendChild(section);
       if (valgtSide?.galleriId === id) valgtSeksjon = section;
     });
+
+    if (!harTopp10Galleri) {
+      const fallbackEntries = Object.entries(filmer || {})
+        .filter(([, item]) => {
+          if (!item || item.publisert === false) return false;
+          if (item.publishDate && new Date(item.publishDate).getTime() > Date.now()) return false;
+          if (item.expireDate && new Date(item.expireDate).getTime() <= Date.now()) return false;
+          if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return false;
+          return true;
+        })
+        .sort(([, a], [, b]) => new Date(b.publishDate || 0).getTime() - new Date(a.publishDate || 0).getTime())
+        .slice(0, 10);
+
+      if (fallbackEntries.length > 0) {
+        const section = document.createElement("section");
+        section.className = "gallery-section managed-gallery-section managed-gallery-top10";
+        section.dataset.galleryId = "topp-10";
+        section.dataset.galleryType = "filmer";
+        section.dataset.cardSize = "standard";
+        section.dataset.columns = "10";
+        section.id = "managed-gallery-topp-10";
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Topp 10";
+        section.appendChild(heading);
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "gallery-wrapper";
+        wrapper.innerHTML = `
+          <div class="fade-left"></div>
+          <button class="scroll-button left" type="button" aria-label="Rull til venstre">❮</button>
+          <div class="image-gallery top10-gallery"></div>
+          <button class="scroll-button right" type="button" aria-label="Rull til høyre">❯</button>
+          <div class="fade-right"></div>
+        `;
+        const gallery = wrapper.querySelector(".image-gallery");
+        fallbackEntries.forEach(([id, item], index) => {
+          gallery.appendChild(lagTopp10Kort(id, item, "filmer", index + 1));
+        });
+        section.appendChild(wrapper);
+        main.appendChild(section);
+      }
+    }
 
     const nav = document.querySelector(".nav-links");
     if (nav) {
@@ -952,7 +998,30 @@ function renderContinueWatching() {
   }
 }
   // ==================== FIRESTORE DATAHENTING MED CACHE ==================== //
+  function startManagedContentListeners() {
+    if (unsubscribeGalleryListener && unsubscribePageListener) return;
+    if (unsubscribeGalleryListener) unsubscribeGalleryListener();
+    if (unsubscribePageListener) unsubscribePageListener();
+
+    unsubscribeGalleryListener = onSnapshot(collection(db, "gallerier"), snapshot => {
+      gallerier = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()]));
+      localStorage.setItem("watch_nordic_gallerier_cache", JSON.stringify(gallerier));
+      if (window.location.hash.replace(/^#\/?/, "").split(/[?&]/, 1)[0] === "home") byggSiden();
+    }, error => {
+      console.error("Kunne ikke synkronisere gallerier i sanntid:", error);
+    });
+
+    unsubscribePageListener = onSnapshot(collection(db, "menysider"), snapshot => {
+      menysider = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()]));
+      localStorage.setItem("watch_nordic_menysider_cache", JSON.stringify(menysider));
+      if (window.location.hash.replace(/^#\/?/, "").split(/[?&]/, 1)[0] === "home") byggSiden();
+    }, error => {
+      console.error("Kunne ikke synkronisere menysider i sanntid:", error);
+    });
+  }
+
   async function hentDataFraFirestore() {
+    startManagedContentListeners();
     const cacheKeyFilmer = "watch_nordic_filmer_cache";
     const cacheKeySerier = "watch_nordic_serier_cache";
     const cacheKeyGallerier = "watch_nordic_gallerier_cache";

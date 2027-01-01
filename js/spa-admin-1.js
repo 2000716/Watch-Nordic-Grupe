@@ -424,6 +424,9 @@
             if (kind === "galleri" && redigererGalleriId === id) {
                 document.getElementById("cancelGalleryEditBtn")?.click();
             }
+            sessionStorage.removeItem("adminCache");
+            localStorage.removeItem("watch_nordic_gallerier_cache");
+            localStorage.removeItem("watch_nordic_menysider_cache");
             visMelding("Oppføringen ble slettet.", "success");
             await lastInnKataloger(adminFilmer, adminSerier);
         } catch (err) {
@@ -607,6 +610,7 @@
                 rekkefolge,
                 aktiv: true
             }, { merge: true });
+            localStorage.removeItem("watch_nordic_gallerier_cache");
             const varRedigering = Boolean(redigererGalleriId);
             redigererGalleriId = null;
             gallerietsInnhold = [];
@@ -650,6 +654,7 @@
                 return;
             }
             await setDoc(reference, { tittel, galleriId, aktiv: true });
+            localStorage.removeItem("watch_nordic_menysider_cache");
             document.getElementById("menuPageTitle").value = "";
             visMelding(`Menysiden «${tittel}» ble opprettet.`, "success");
             await lastInnKataloger();
