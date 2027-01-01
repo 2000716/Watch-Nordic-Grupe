@@ -1478,49 +1478,12 @@
   }
 
   function visMedieinformasjon(container) {
-    container.querySelector(".media-facts")?.remove();
+    container.querySelector(".detail-info-section")?.remove();
 
     const section = document.createElement("section");
-    section.className = "media-facts";
-    section.setAttribute("aria-label", "Informasjon om tittelen");
-
-    const heading = document.createElement("h2");
-    heading.textContent = "Informasjon";
-    section.appendChild(heading);
-
-    const facts = document.createElement("dl");
+    section.className = "detail-info-section";
+    section.setAttribute("aria-label", "Filmkort");
     const metadata = Array.isArray(data.metadata) ? data.metadata : [];
-    const toText = value => {
-      if (Array.isArray(value)) return value.filter(item => typeof item === "string" && item.trim()).join(", ");
-      return typeof value === "string" ? value.trim() : "";
-    };
-    const audio = (Array.isArray(data.audioLanguages) ? data.audioLanguages : [])
-      .map(language => typeof language === "string" ? language : language.label || language.code)
-      .filter(Boolean);
-    const languageText = toText(data.sprak)
-      || audio.join(", ");
-    const values = [
-      ["Studio", toText(data.studio)],
-      ["Utgivelsesår", toText(data.utgivelsesaar) || toText(metadata[0])],
-      ["Lengde", toText(data.lengde) || toText(metadata[3])],
-      ["Aldersgrense", toText(data.aldersgrense) || toText(metadata[1])],
-      ["Opphavsregion", toText(data.opphavsregion)],
-      ["Språk", languageText]
-    ];
-
-    values.forEach(([label, value]) => {
-      const row = document.createElement("div");
-      row.className = "media-fact";
-      const term = document.createElement("dt");
-      term.textContent = label;
-      const description = document.createElement("dd");
-      description.textContent = value || "Ikke oppgitt";
-
-      row.append(term, description);
-      facts.appendChild(row);
-    });
-
-    section.appendChild(facts);
 
     const cards = document.createElement("div");
     cards.className = "detail-info-cards";

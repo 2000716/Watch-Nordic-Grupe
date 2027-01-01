@@ -390,46 +390,8 @@
     color: #ffffff;
   }
 
-  .media-facts {
+  .detail-info-section {
     margin: 30px 0 32px;
-  }
-
-  .media-facts h2 {
-    margin: 0 0 16px;
-    color: #fff;
-    font-size: 20px;
-  }
-
-  .media-facts dl {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 18px 24px;
-    margin: 0;
-  }
-
-  .media-fact {
-    min-width: 0;
-  }
-
-  .media-fact dt {
-    margin-bottom: 5px;
-    color: #aeb9ba;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .media-fact dd {
-    margin: 0;
-    color: #fff;
-    font-size: 14px;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-  }
-
-  .media-fact a {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
 
   .detail-info-cards {
@@ -441,7 +403,7 @@
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    margin-top: 32px;
+    margin-top: 0;
   }
 
   .detail-info-cards::-webkit-scrollbar {
@@ -462,12 +424,6 @@
 
   .detail-info-card[role="button"] {
     cursor: pointer;
-    transition: background-color 180ms ease, border-color 180ms ease;
-  }
-
-  .detail-info-card[role="button"]:hover {
-    border-color: rgba(201, 255, 122, 0.45);
-    background: rgba(255, 255, 255, 0.12);
   }
 
   .detail-info-card[role="button"]:focus-visible {
@@ -1255,19 +1211,13 @@
       font-size: 20px !important;
     }
 
-    .media-facts {
-      margin-top: 0;
-      margin-bottom: 28px;
-    }
-
-    .media-facts dl {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px 18px;
+    .detail-info-section {
+      margin: 0 0 28px;
     }
 
     .detail-info-cards {
       gap: 12px;
-      margin-top: 28px;
+      margin-top: 0;
     }
 
     .detail-info-card {
