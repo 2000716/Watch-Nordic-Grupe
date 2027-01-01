@@ -290,15 +290,17 @@
           }
           titleEl.textContent = data.tittel || "";
         }
-      } else if (data.logo && data.logo.trim() !== "" && erTryggUrl(data.logo)) {
-        fLogo.src = data.logo;
       } else {
         fLogo.style.display = "none";
-        if (logoContainer && !logoContainer.querySelector(".text-logo")) {
-          const titleEl = document.createElement("div");
-          titleEl.className = "text-logo";
+        if (logoContainer) {
+          let titleEl = logoContainer.querySelector(".text-logo");
+          if (!titleEl) {
+            titleEl = document.createElement("div");
+            titleEl.className = "text-logo";
+            logoContainer.appendChild(titleEl);
+          }
           titleEl.textContent = data.tittel || "";
-          logoContainer.appendChild(titleEl);
+          titleEl.style.display = "block";
         }
       }
     }
@@ -709,40 +711,7 @@
      ========================================== */
   async function handterWatchClick() {
     if (erUpublisert || erUtgått || watchBtn.disabled) return;
-
-    if (window.innerWidth <= 767) {
-      startInlinePlayback();
-      return;
-    }
-
-    status = "påbegynt";
-    oppdaterWatchKnapp();
-    lagreProfilDataTilSkyen();
-
-    const returUrl = encodeURIComponent(window.location.href);
-
-    if (type === "film") {
-      window.spaNavigate(`./film-mal.html?navn=${encodeURIComponent(navn)}&returUrl=${returUrl}`);
-    } else if (type === "serie" && data.sesonger) {
-      const sisteEpKey = `${navn}-siste-episode`;
-      let sisteEp = null;
-      try {
-        sisteEp = JSON.parse(localStorage.getItem(sisteEpKey));
-      } catch (e) {
-        console.warn("Kunne ikke lese avspillingsfremdrift.");
-      }
-
-      let sesongNr, epNr;
-
-      if (sisteEp && data.sesonger[sisteEp.sesong]?.episoder[sisteEp.episode]) {
-        sesongNr = sisteEp.sesong;
-        epNr = sisteEp.episode;
-      } else {
-        sesongNr = Object.keys(data.sesonger)[0];
-        epNr = Object.keys(data.sesonger[sesongNr].episoder)[0];
-      }
-      window.spaNavigate(`./film-mal.html?navn=${encodeURIComponent(navn)}&sesong=${encodeURIComponent(sesongNr)}&episode=${encodeURIComponent(epNr)}&returUrl=${returUrl}`);
-    }
+    startInlinePlayback();
   }
 
   function getActiveProfile() {
@@ -984,6 +953,7 @@
     trailerVideo.style.display = "block";
     trailerVideo.style.opacity = "1";
     heroEl.classList.add("inline-playing");
+    document.body.classList.add("detail-inline-playing");
     if (bgImg) bgImg.style.opacity = "0";
     mobilePlayBtn.hidden = true;
     if (inlineControls) {
@@ -1105,6 +1075,10 @@
     const heroEl = document.querySelector(".hero");
     if (!video || !heroEl) return;
 
+    if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+      document.exitFullscreen().catch(() => {});
+    }
+
     setInlineVideoLoading(false);
     video.pause();
     saveInlineProgress(false, true);
@@ -1122,6 +1096,7 @@
     video.style.display = "none";
     video.style.opacity = "0";
     heroEl.classList.remove("inline-playing");
+    document.body.classList.remove("detail-inline-playing");
     if (inlineControls) {
       inlineControls.hidden = true;
       inlineControls.classList.remove("is-hidden");
@@ -1133,7 +1108,11 @@
       captionsButton.setAttribute("aria-label", "Slå på undertekster");
     }
     if (bgImg) bgImg.style.opacity = "1";
-    if (mobilePlayBtn) mobilePlayBtn.hidden = !getInlineVideoUrl();
+    if (mobilePlayBtn) {
+      mobilePlayBtn.hidden = window.innerWidth > 767
+        ? false
+        : !getInlineVideoUrl();
+    }
     inlinePlaybackKind = "";
     inlineProgressId = "";
     inlineEpisodeData = null;
@@ -1466,13 +1445,8 @@
       if (!erLåst) {
         epCard.addEventListener("click", () => {
           localStorage.setItem(`${navn}-siste-episode`, JSON.stringify({ sesong: sesongNr, episode: epNr }));
-          if (window.innerWidth <= 767) {
             setInlineEpisodeSelection(sesongNr, epNr);
             startInlinePlayback({ sesong: sesongNr, episode: epNr });
-            return;
-          }
-          const returUrl = encodeURIComponent(window.location.href);
-          window.spaNavigate(`./film-mal.html?navn=${encodeURIComponent(navn)}&sesong=${encodeURIComponent(sesongNr)}&episode=${encodeURIComponent(epNr)}&returUrl=${returUrl}`);
         });
       }
       episodeGallery.appendChild(epCard);
@@ -1691,7 +1665,9 @@
       }
       if (videoControls) videoControls.style.display = "none";
       if (mobilePlayBtn) {
-        mobilePlayBtn.hidden = !getInlineVideoUrl();
+        mobilePlayBtn.hidden = window.innerWidth > 767
+          ? false
+          : !getInlineVideoUrl();
         mobilePlayBtn.disabled = erUtilgjengelig;
       }
       if (bgImg) bgImg.style.opacity = "1";
