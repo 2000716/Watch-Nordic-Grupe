@@ -476,6 +476,7 @@
       const film = filmer[key];
       if (!film) return;
       if (film.publisert === false) return;
+      if (film.expireDate && new Date(film.expireDate) <= currentDate) return;
       if (erInnloggetSomBarn && (!erEgnetForBarn(film) || !sjekkAldersgrense(film))) return;
       if (!film.publishDate || new Date(film.publishDate) <= currentDate) {
         altInnhold.push({ key, data: film });
@@ -486,6 +487,7 @@
       const serie = serier[key];
       if (!serie) return;
       if (serie.publisert === false) return;
+      if (serie.expireDate && new Date(serie.expireDate) <= currentDate) return;
       if (erInnloggetSomBarn && (!erEgnetForBarn(serie) || !sjekkAldersgrense(serie))) return;
       if (!serie.publishDate || new Date(serie.publishDate) <= currentDate) {
         altInnhold.push({ key, data: serie });
@@ -1137,6 +1139,7 @@ function renderContinueWatching() {
 
   function byggSiden() {
     try {
+      renderNyligLagtTil("nytt-innhold-section", "nytt-innhold-galleri", 5);
       renderContinueWatching();
       oppdaterBanner();
       visAdministrerteSider();
