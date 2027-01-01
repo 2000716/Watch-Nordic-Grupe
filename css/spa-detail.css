@@ -968,13 +968,20 @@
   }
 
   @media (max-width: 767px) {
+    .hero {
+      align-items: stretch;
+    }
+
     .detail-media-frame {
-      top: calc(70px + env(safe-area-inset-top, 0px));
-      right: 12px;
-      bottom: auto;
-      left: 12px;
+      position: relative;
+      inset: auto;
+      align-self: center;
+      width: calc(100% - 24px);
+      height: auto;
+      aspect-ratio: 16 / 9;
+      flex: 0 0 auto;
+      margin: calc(70px + env(safe-area-inset-top, 0px)) auto 12px;
       z-index: 4;
-      height: calc(52vh - 82px - env(safe-area-inset-top, 0px));
       min-height: 0;
       overflow: hidden;
       border-radius: 10px;
@@ -1042,11 +1049,11 @@
     }
 
     .content-wrapper {
-      padding-top: 52vh !important;
+      padding-top: 0 !important;
     }
 
     .hero.inline-playing .content-wrapper {
-      padding-top: 52vh !important;
+      padding-top: 0 !important;
     }
 
     .hero.inline-playing .overlay {
