@@ -107,7 +107,7 @@ async function renderList(list) {
   if (!gallery) return;
   gallery.replaceChildren();
 
-  const media = (await Promise.all(list.map(getMedia))).filter(Boolean);
+  const media = (await Promise.all(list.map(getMedia))).filter(item => item && item.publisert !== false);
   media.forEach(item => gallery.appendChild(buildCard(item)));
 
   if (count) count.textContent = `${media.length} ${media.length === 1 ? "tittel" : "titler"}`;

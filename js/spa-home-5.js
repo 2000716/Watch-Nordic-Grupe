@@ -193,14 +193,14 @@
     try {
       Object.keys(filmer || {}).forEach(key => {
         const item = filmer[key];
-        if (item && item.visIBanner !== false && (item.banner || item.bannerMobil)) {
+        if (item && item.publisert !== false && item.visIBanner !== false && (item.banner || item.bannerMobil)) {
           if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return;
           bannerInnhold.push({ ...item, key, type: "film" });
         }
       });
       Object.keys(serier || {}).forEach(key => {
         const item = serier[key];
-        if (item && item.visIBanner !== false && (item.banner || item.bannerMobil)) {
+        if (item && item.publisert !== false && item.visIBanner !== false && (item.banner || item.bannerMobil)) {
           if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return;
           bannerInnhold.push({ ...item, key, type: "serie" });
         }
@@ -470,6 +470,7 @@
     Object.keys(filmer || {}).forEach(key => {
       const film = filmer[key];
       if (!film) return;
+      if (film.publisert === false) return;
       if (erInnloggetSomBarn && (!erEgnetForBarn(film) || !sjekkAldersgrense(film))) return;
       if (!film.publishDate || new Date(film.publishDate) <= currentDate) {
         altInnhold.push({ key, data: film });
@@ -479,6 +480,7 @@
     Object.keys(serier || {}).forEach(key => {
       const serie = serier[key];
       if (!serie) return;
+      if (serie.publisert === false) return;
       if (erInnloggetSomBarn && (!erEgnetForBarn(serie) || !sjekkAldersgrense(serie))) return;
       if (!serie.publishDate || new Date(serie.publishDate) <= currentDate) {
         altInnhold.push({ key, data: serie });
@@ -500,7 +502,7 @@
     const currentDate = new Date();
     let filmKeys = Object.keys(filmer || {}).filter(key => {
       const film = filmer[key];
-      if (!film) return false;
+      if (!film || film.publisert === false) return false;
       if (!film.publishDate) return true;
       return new Date(film.publishDate) <= currentDate;
     });
@@ -523,7 +525,7 @@
 
     let serieKeys = Object.keys(serier || {}).filter(key => {
       const serie = serier[key];
-      if (!serie) return false;
+      if (!serie || serie.publisert === false) return false;
       if (erInnloggetSomBarn && (!erEgnetForBarn(serie) || !sjekkAldersgrense(serie))) return false;
       return true;
     });
@@ -543,7 +545,7 @@
     gallery.innerHTML = "";
     let filmKeys = Object.keys(filmer || {}).filter(key => {
       const film = filmer[key];
-      if (!film) return false;
+      if (!film || film.publisert === false) return false;
       if (!film.publishDate) return true;
       return new Date(film.publishDate) <= new Date();
     });
@@ -595,7 +597,7 @@
 
     let serieKeys = Object.keys(serier || {}).filter(key => {
       const serie = serier[key];
-      if (!serie) return false;
+      if (!serie || serie.publisert === false) return false;
       if (erInnloggetSomBarn && (!erEgnetForBarn(serie) || !sjekkAldersgrense(serie))) return false;
       return Array.isArray(serie.metadata) && serie.metadata.some(meta => typeof meta === "string" && meta.toLowerCase().includes("dokumentar"));
     });
@@ -616,7 +618,7 @@
       if (!reference || !["filmer", "serier"].includes(reference.type) || typeof reference.id !== "string") return null;
       const source = reference.type === "filmer" ? filmer : serier;
       const item = source[reference.id];
-      if (!item) return null;
+      if (!item || item.publisert === false) return null;
       const publishDate = item.publishDate ? new Date(item.publishDate).getTime() : 0;
       const expireDate = item.expireDate ? new Date(item.expireDate).getTime() : 0;
       if ((publishDate && publishDate > nå) || (expireDate && expireDate <= nå)) return null;
@@ -807,6 +809,7 @@ function renderContinueWatching() {
       }
 
       if (!metadataMatch) return;
+      if (metadataMatch.publisert === false) return;
 
       if (erInnloggetSomBarn) {
         if (!erEgnetForBarn(metadataMatch) || !sjekkAldersgrense(metadataMatch)) return;

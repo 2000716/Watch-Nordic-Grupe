@@ -126,7 +126,7 @@
       }
 
       nå = new Date();
-      erUpublisert = data.publishDate && new Date(data.publishDate) > nå;
+      erUpublisert = data.publisert === false || (data.publishDate && new Date(data.publishDate) > nå);
       erUtgått = data.expireDate && nå > new Date(data.expireDate);
       erUtilgjengelig = erUpublisert || erUtgått;
 
@@ -294,8 +294,12 @@
     // Tilgjengelighet
     const availabilityEl = document.getElementById("availabilityInfo");
     if (erUpublisert && availabilityEl) {
-      const pubDato = new Date(data.publishDate).toLocaleDateString("no-NO", { year: "numeric", month: "short", day: "numeric" });
-      availabilityEl.textContent = `Kommer den ${pubDato}`;
+      if (data.publisert === false) {
+        availabilityEl.textContent = "Ikke tilgjengelig";
+      } else if (data.publishDate) {
+        const pubDato = new Date(data.publishDate).toLocaleDateString("no-NO", { year: "numeric", month: "short", day: "numeric" });
+        availabilityEl.textContent = `Kommer den ${pubDato}`;
+      }
     } else if (data.expireDate && availabilityEl) {
       const expire = new Date(data.expireDate);
       const diff = expire - nå;
@@ -729,7 +733,7 @@
         filmer.forEach(item => {
           const nøkkel = item.id;
           const erGjeldende = nøkkel === navn;
-          const erPublisert = !item.publishDate || new Date(item.publishDate) <= nå;
+          const erPublisert = item.publisert !== false && (!item.publishDate || new Date(item.publishDate) <= nå);
 
           if (!erGjeldende && erPublisert && antallVist < 6) {
             const card = document.createElement("div");

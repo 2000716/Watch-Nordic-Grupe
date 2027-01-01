@@ -137,6 +137,7 @@ function renderResults(searchTerm = ""){
   resultsGrid.innerHTML = "";
 
   const filtered = allContent.filter(item => {
+    if (item.publisert === false) return false;
     const title = item.tittel?.toLowerCase() || "";
     const metadata = (item.metadata || []).join(" ").toLowerCase();
     const term = searchTerm.toLowerCase();

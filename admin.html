@@ -40,7 +40,8 @@
                 <button id="tabBtnOversikt" class="active" data-spa-click="spa-handler-admin-5"><i class="fas fa-chart-line"></i> Oversikt & Statistikk</button>
                 <button id="tabBtnFilmer" data-spa-click="spa-handler-admin-6"><i class="fas fa-film"></i> Filmliste</button>
                 <button id="tabBtnSerier" data-spa-click="spa-handler-admin-7"><i class="fas fa-tv"></i> Serieliste</button>
-                <button id="tabBtnOppsett" data-spa-click="spa-handler-admin-14"><i class="fas fa-layer-group"></i> Gallerier & sider</button>
+                <button id="tabBtnGallerier" data-spa-click="spa-handler-admin-20"><i class="fas fa-images"></i> Gallerier</button>
+                <button id="tabBtnOppsett" data-spa-click="spa-handler-admin-14"><i class="fas fa-layer-group"></i> Kategorier & sider</button>
                 <button id="tabBtnLeggTil" data-spa-click="spa-handler-admin-8"><i class="fas fa-plus-circle"></i> Legg til Film / Serie</button>
             </div>
 
@@ -85,17 +86,12 @@
                             <th>ID</th>
                             <th>Tittel</th>
                             <th>Sjanger / År</th>
+                            <th>Publisering</th>
+                            <th>Hovedbanner</th>
                             <th>Handlinger</th>
                         </tr>
                     </thead>
-                    <tbody id="filmTableBody">
-                        <tr class="clickable-row">
-                            <td>house-on-haunted-hill</td>
-                            <td>House on Haunted Hill</td>
-                            <td>Grøsser (1959)</td>
-                            <td><button class="spa-inline-admin-15"><i class="fas fa-edit"></i> Rediger</button></td>
-                        </tr>
-                    </tbody>
+                    <tbody id="filmTableBody"></tbody>
                 </table>
             </div>
 
@@ -115,20 +111,13 @@
                             <th>Handlinger</th>
                         </tr>
                     </thead>
-                    <tbody id="serieTableBody">
-                        <tr class="clickable-row">
-                            <td>nordic-mysteries</td>
-                            <td>Nordic Mysteries</td>
-                            <td>2 Sesonger</td>
-                            <td><button class="spa-inline-admin-20"><i class="fas fa-edit"></i> Rediger</button></td>
-                        </tr>
-                    </tbody>
+                    <tbody id="serieTableBody"></tbody>
                 </table>
             </div>
 
             <div id="tabOppsett" class="tab-content hidden">
-                <h2>Plattforminnhold</h2>
-                <p>Administrer katalogen, velg nøyaktig hvilke titler som vises i galleriene, og bestem rekkefølgen direkte her.</p>
+                <h2>Kategorier og menysider</h2>
+                <p>Administrer sjangere og menysider som peker til et galleri.</p>
 
                 <div class="management-grid">
                     <section class="management-card">
@@ -137,28 +126,6 @@
                         <input id="genreName" type="text" placeholder="For eksempel: Krim">
                         <button type="button" data-spa-click="spa-handler-admin-15"><i class="fas fa-plus"></i> Opprett sjanger</button>
                         <div id="genreList" class="management-list"></div>
-                    </section>
-
-                    <section class="management-card">
-                        <h3>Legg til galleri</h3>
-                        <label for="galleryTitle">Navn på galleriet</label>
-                        <input id="galleryTitle" type="text" placeholder="For eksempel: Nordisk krim">
-                        <label for="galleryType">Innholdstype</label>
-                        <select id="galleryType">
-                            <option value="alle">Filmer og serier</option>
-                            <option value="filmer">Kun filmer</option>
-                            <option value="serier">Kun serier</option>
-                        </select>
-                        <label for="galleryOrder">Rekkefølge på forsiden</label>
-                        <input id="galleryOrder" type="number" min="0" step="1" value="0">
-                        <label for="galleryItemSelect">Legg til film eller serie</label>
-                        <select id="galleryItemSelect"><option value="">Velg en tittel</option></select>
-                        <button id="addGalleryItemBtn" type="button"><i class="fas fa-plus"></i> Legg til tittel</button>
-                        <p>Bruk pilene for å endre rekkefølgen på titlene i galleriet.</p>
-                        <div id="galleryItemsEditor" class="management-list"></div>
-                        <button id="saveGalleryBtn" type="button" data-spa-click="spa-handler-admin-16"><i class="fas fa-plus"></i> Opprett galleri</button>
-                        <button id="cancelGalleryEditBtn" type="button" class="hidden back-btn">Avbryt redigering</button>
-                        <div id="galleryList" class="management-list"></div>
                     </section>
 
                     <section class="management-card">
@@ -174,10 +141,63 @@
                 </div>
             </div>
 
+            <div id="tabGallerier" class="tab-content hidden">
+                <div class="gallery-admin-heading">
+                    <div>
+                        <h2>Galleriadministrasjon</h2>
+                        <p>Bygg hver rad med valgte filmer og serier. Rekkefølgen her styrer hva som vises på plattformen.</p>
+                    </div>
+                </div>
+                <div class="gallery-admin-layout">
+                    <section class="management-card gallery-editor-card">
+                        <h3 id="galleryFormHeading">Opprett galleri</h3>
+                        <label for="galleryTitle">Tittel</label>
+                        <input id="galleryTitle" type="text" placeholder="For eksempel: Nordisk krim">
+                        <div class="gallery-admin-fields">
+                            <div>
+                                <label for="galleryType">Innholdstype</label>
+                                <select id="galleryType">
+                                    <option value="alle">Filmer og serier</option>
+                                    <option value="filmer">Kun filmer</option>
+                                    <option value="serier">Kun serier</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="galleryOrder">Rekkefølge på forsiden</label>
+                                <input id="galleryOrder" type="number" min="0" step="1" value="0">
+                            </div>
+                        </div>
+                        <label for="galleryItemSelect">Velg en film eller serie</label>
+                        <div class="gallery-add-row">
+                            <select id="galleryItemSelect"><option value="">Velg en tittel</option></select>
+                            <button id="addGalleryItemBtn" type="button"><i class="fas fa-plus"></i> Legg til</button>
+                        </div>
+                        <div class="gallery-items-heading">
+                            <h4>Valgte titler</h4>
+                            <span>Flytt titler med pilene for å bestemme visningsrekkefølgen.</span>
+                        </div>
+                        <div id="galleryItemsEditor" class="management-list gallery-items-editor"></div>
+                        <div class="gallery-form-actions">
+                            <button id="saveGalleryBtn" type="button" data-spa-click="spa-handler-admin-16"><i class="fas fa-plus"></i> Opprett galleri</button>
+                            <button id="cancelGalleryEditBtn" type="button" class="hidden back-btn">Avbryt</button>
+                        </div>
+                    </section>
+                    <section class="management-card gallery-list-card">
+                        <div class="gallery-items-heading">
+                            <div>
+                                <h3>Gallerier på plattformen</h3>
+                                <p>Rediger for å endre tittel, innhold eller rekkefølge.</p>
+                            </div>
+                        </div>
+                        <div id="galleryList" class="management-list"></div>
+                    </section>
+                </div>
+            </div>
+
             <!-- TAB 4: LEGG TIL / REDIGER INNHOLD -->
             <div id="tabLeggTil" class="tab-content hidden">
                 <h2 id="skjemaTittelHeading">Legg til ny tittel</h2>
-                <p id="skjemaUnderTekst">Fyll ut skjemaet for å publisere en film eller serie.</p>
+                <p id="skjemaUnderTekst">Fyll ut skjemaet. Nye filmer lagres som upubliserte og publiseres fra filmlisten.</p>
 
                 <div class="spa-inline-admin-21">
                     <div class="form-grid">
