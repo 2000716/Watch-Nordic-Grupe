@@ -1266,4 +1266,60 @@
       outline: 2px solid #c9ff7a;
       outline-offset: 3px;
     }
+
+    body.youtube-trailer-open {
+      overflow: hidden;
+    }
+
+    .youtube-trailer-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, .94);
+    }
+
+    .youtube-trailer-modal[hidden] {
+      display: none !important;
+    }
+
+    .youtube-trailer-player {
+      width: 100%;
+      max-width: 900px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+    }
+
+    .youtube-trailer-player iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .youtube-trailer-close {
+      position: absolute;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      right: calc(12px + env(safe-area-inset-right, 0px));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, .35);
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .55);
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .youtube-trailer-close:focus-visible {
+      outline: 2px solid #c9ff7a;
+      outline-offset: 3px;
+    }
   }

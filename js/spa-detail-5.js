@@ -21,7 +21,7 @@
   let erUtgått = false;
   let erUtilgjengelig = false;
 
-  let watchBtn, addToListBtn, mobileAddToListBtn, mobileTrailerBtn, mobileShareBtn, bgImg, mobilePlayBtn, inlineControls;
+  let watchBtn, addToListBtn, mobileAddToListBtn, mobileTrailerBtn, mobileShareBtn, trailerModal, trailerFrame, trailerCloseBtn, bgImg, mobilePlayBtn, inlineControls;
   let inlineControlsTimer = null;
   let inlineProgressTimer = null;
   let inlineVideoElement = null;
@@ -159,6 +159,9 @@
     mobileAddToListBtn = document.getElementById("mobileAddToListBtn");
     mobileTrailerBtn = document.getElementById("mobileTrailerBtn");
     mobileShareBtn = document.getElementById("mobileShareBtn");
+    trailerModal = document.getElementById("youtubeTrailerModal");
+    trailerFrame = document.getElementById("youtubeTrailerFrame");
+    trailerCloseBtn = document.getElementById("youtubeTrailerCloseBtn");
     bgImg = document.getElementById("backgroundImage");
     mobilePlayBtn = document.getElementById("mobilePlayBtn");
     inlineControls = document.getElementById("inlinePlayerControls");
@@ -312,9 +315,20 @@
     if (watchBtn) watchBtn.addEventListener("click", handterWatchClick);
     if (addToListBtn) addToListBtn.addEventListener("click", handterListClick);
     if (mobileAddToListBtn) mobileAddToListBtn.addEventListener("click", handterListClick);
-    if (mobileTrailerBtn) mobileTrailerBtn.addEventListener("click", openYouTubeTrailer);
+    if (mobileTrailerBtn) mobileTrailerBtn.addEventListener("click", openYouTubeTrailerPlayer);
     if (mobileShareBtn) mobileShareBtn.addEventListener("click", handterShareClick);
-    if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", () => startInlinePlayback(false));
+    if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", () => startInlinePlayback());
+    if (trailerCloseBtn) trailerCloseBtn.addEventListener("click", closeYouTubeTrailerPlayer);
+    if (trailerModal) {
+      trailerModal.addEventListener("click", event => {
+        if (event.target === trailerModal) closeYouTubeTrailerPlayer();
+      });
+    }
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && trailerModal && !trailerModal.hidden) {
+        closeYouTubeTrailerPlayer();
+      }
+    });
     initInlinePlayerControls();
 
     initTrailer();
@@ -691,7 +705,7 @@
     return erTryggUrl(videoUrl) ? videoUrl : "";
   }
 
-  function getYouTubeTrailerUrl() {
+  function getYouTubeTrailerId() {
     if (typeof data?.trailer !== "string") return "";
     try {
       const url = new URL(data.trailer.trim());
@@ -699,21 +713,47 @@
       const isYouTubeHost = host === "youtube.com"
         || host.endsWith(".youtube.com")
         || host === "youtu.be"
-        || host.endsWith(".youtu.be");
-      return url.protocol === "https:" && isYouTubeHost ? url.href : "";
+        || host.endsWith(".youtu.be")
+        || host === "youtube-nocookie.com"
+        || host.endsWith(".youtube-nocookie.com");
+      if (url.protocol !== "https:" || !isYouTubeHost) return "";
+
+      const pathParts = url.pathname.split("/").filter(Boolean);
+      const videoId = host === "youtu.be" || host.endsWith(".youtu.be")
+        ? pathParts[0]
+        : url.pathname === "/watch"
+          ? url.searchParams.get("v")
+          : ["embed", "shorts", "live", "v"].includes(pathParts[0])
+            ? pathParts[1]
+            : "";
+      return /^[A-Za-z0-9_-]{11}$/.test(videoId || "") ? videoId : "";
     } catch {
       return "";
     }
   }
 
-  function openYouTubeTrailer() {
-    const trailerUrl = getYouTubeTrailerUrl();
-    if (!trailerUrl) {
-      console.warn("Traileren mangler en gyldig YouTube-lenke.");
+  function openYouTubeTrailerPlayer() {
+    const videoId = getYouTubeTrailerId();
+    if (!videoId || !trailerModal || !trailerFrame) {
+      console.warn("Traileren mangler en gyldig YouTube-lenke eller spiller.");
       return;
     }
     if (inlinePlaybackKind === "content") stopInlinePlayback();
-    window.open(trailerUrl, "_blank", "noopener,noreferrer");
+    trailerFrame.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
+    trailerFrame.title = `${data.tittel || "Trailer"} – trailer`;
+    trailerModal.hidden = false;
+    trailerModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("youtube-trailer-open");
+    trailerCloseBtn?.focus();
+  }
+
+  function closeYouTubeTrailerPlayer(restoreFocus = true) {
+    if (!trailerModal || trailerModal.hidden) return;
+    trailerModal.hidden = true;
+    trailerModal.setAttribute("aria-hidden", "true");
+    trailerFrame?.removeAttribute("src");
+    document.body.classList.remove("youtube-trailer-open");
+    if (restoreFocus) mobileTrailerBtn?.focus();
   }
 
   async function startInlinePlayback() {
@@ -787,12 +827,10 @@
 
     try {
       await trailerVideo.play();
-      if (!isTrailer) {
-        status = "påbegynt";
-        oppdaterWatchKnapp();
-        inlineProgressTimer = setInterval(() => saveInlineProgress(), 5000);
-        saveInlineProgress();
-      }
+      status = "påbegynt";
+      oppdaterWatchKnapp();
+      inlineProgressTimer = setInterval(() => saveInlineProgress(), 5000);
+      saveInlineProgress();
       showInlineControls(true);
     } catch (error) {
       console.warn("Kunne ikke starte avspillingen på denne enheten.", error);
@@ -868,6 +906,7 @@
   }
 
   function clearInlinePlaybackForNavigation() {
+    closeYouTubeTrailerPlayer(false);
     if (!inlineVideoElement || !inlinePlaybackKind) return;
 
     inlineVideoElement.pause();
@@ -1362,7 +1401,7 @@
     const erTelefon = window.innerWidth <= 767;
 
     if (erTelefon) {
-      const harTrailer = Boolean(getYouTubeTrailerUrl());
+      const harTrailer = Boolean(getYouTubeTrailerId());
       if (mobileTrailerBtn) {
         mobileTrailerBtn.disabled = !harTrailer;
         mobileTrailerBtn.setAttribute("aria-label", harTrailer ? "Spill av trailer" : "Trailer ikke tilgjengelig");
