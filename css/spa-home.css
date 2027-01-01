@@ -911,32 +911,6 @@
     }
 
     /* ==========================================================================
-        11. NØDBREMS (PORTRETT PÅ LANDSKAP PÅ MOBIL)
-        ========================================================================== */
-    @media screen and (orientation: landscape) and (max-width: 900px) {
-      body {
-        overflow: hidden !important;
-      }
-
-      body::after {
-        content: "Vennligst roter telefonen til portrett-modus for å bruke appen.";
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: #091B1E;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        z-index: 999999;
-        padding: 20px;
-      }
-    }
-
-    /* ==========================================================================
         12. SKJUL TITTEL OG METADATA HELT (MEN BEHOLDES I KODEN)
         ========================================================================== */
     .gallery-item .overlay-title,

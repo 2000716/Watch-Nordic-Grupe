@@ -29,20 +29,35 @@
         setTimeout(() => { notif.style.display = "none"; }, 4000);
     }
 
+    function visInnloggingsfeil(tekst) {
+        const errorMsg = document.getElementById("loginErrorMsg");
+        if (!errorMsg) return;
+        errorMsg.textContent = tekst;
+        errorMsg.style.display = "block";
+    }
+
     // --- AUTOMATISK INNSJEKKING VED OPPDATERING (PERSISTENS) ---
     onAuthStateChanged(auth, async (user) => {
         if (user) {
             try {
                 const ansattSnap = await getDoc(doc(db, "ansatte", user.uid));
-                if (ansattSnap.exists()) {
-                    document.getElementById("loginSection")?.classList.add("hidden");
-                    document.getElementById("adminSection")?.classList.remove("hidden");
-                    lastInnAltData();
-                } else {
+                if (!ansattSnap.exists()) {
                     visLoginSkjema();
+                    visInnloggingsfeil("Kontoen har ikke tilgang til adminpanelet.");
+                    return;
                 }
+
+                document.getElementById("loginSection")?.classList.add("hidden");
+                document.getElementById("adminSection")?.classList.remove("hidden");
+                await lastInnAltData();
             } catch (err) {
-                visLoginSkjema();
+                console.error("Kunne ikke bekrefte admin-tilgang eller laste admin-data:", err);
+                if (document.getElementById("adminSection")?.classList.contains("hidden")) {
+                    visLoginSkjema();
+                    visInnloggingsfeil("Kunne ikke kontrollere admin-tilgang. Kontroller tilkoblingen og prøv igjen.");
+                } else {
+                    visMelding("Kunne ikke laste admin-data: " + err.message, "error");
+                }
             }
         } else {
             visLoginSkjema();
@@ -71,10 +86,11 @@
         try {
             await signInWithEmailAndPassword(auth, email, password);
         } catch (err) {
-            if (errorMsg) {
-                errorMsg.textContent = "Feil ved innlogging (ugyldig e-post/passord).";
-                errorMsg.style.display = "block";
-            }
+            console.error("Innlogging til admin mislyktes:", err);
+            const message = err.code === "auth/network-request-failed"
+                ? "Kunne ikke koble til innloggingstjenesten. Kontroller nettverket og prøv igjen."
+                : "Feil ved innlogging. Kontroller e-postadressen og passordet.";
+            if (errorMsg) visInnloggingsfeil(message);
         }
     }
 
@@ -736,23 +752,34 @@
     window.lastInnAltData = async function(tvingOppdatering = false) {
         const filmBody = document.getElementById("filmTableBody");
         const serieBody = document.getElementById("serieTableBody");
-        if (filmBody) filmBody.innerHTML = "";
-        if (serieBody) serieBody.innerHTML = "";
 
         let filmerData = [];
         let serierData = [];
         let brukereData = [];
+        let brukCache = false;
 
         const cachedData = sessionStorage.getItem("adminCache");
         const cacheTid = sessionStorage.getItem("adminCacheTid");
         const erCacheGyldig = cacheTid && (new Date().getTime() - cacheTid < 15 * 60 * 1000);
 
         if (!tvingOppdatering && erCacheGyldig && cachedData) {
-            const parsed = JSON.parse(cachedData);
-            filmerData = parsed.filmer || [];
-            serierData = parsed.serier || [];
-            brukereData = parsed.brukere || [];
-        } else {
+            try {
+                const parsed = JSON.parse(cachedData);
+                if (!parsed || !Array.isArray(parsed.filmer) || !Array.isArray(parsed.serier) || !Array.isArray(parsed.brukere)) {
+                    throw new Error("Admin-bufferen har ugyldig format.");
+                }
+                filmerData = parsed.filmer;
+                serierData = parsed.serier;
+                brukereData = parsed.brukere;
+                brukCache = true;
+            } catch (err) {
+                console.warn("Admin-bufferen kunne ikke brukes; henter ferske data:", err);
+                sessionStorage.removeItem("adminCache");
+                sessionStorage.removeItem("adminCacheTid");
+            }
+        }
+
+        if (!brukCache) {
             const [filmSnap, serieSnap, brukereSnap] = await Promise.all([
                 getDocs(collection(db, "filmer")),
                 getDocs(collection(db, "serier")),
@@ -767,6 +794,8 @@
             sessionStorage.setItem("adminCacheTid", new Date().getTime());
         }
 
+        if (filmBody) filmBody.innerHTML = "";
+        if (serieBody) serieBody.innerHTML = "";
         adminFilmer = filmerData;
         adminSerier = serierData;
         filmerData.forEach(item => leggTilTabellRad("filmer", item.id, item));
