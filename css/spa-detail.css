@@ -54,6 +54,11 @@
     align-items: flex-end;
   }
 
+  .detail-media-frame {
+    position: absolute;
+    inset: 0;
+  }
+
   .background-image,
   .background-video {
     position: absolute;
@@ -963,43 +968,53 @@
   }
 
   @media (max-width: 767px) {
+    .detail-media-frame {
+      top: calc(70px + env(safe-area-inset-top, 0px));
+      right: 12px;
+      bottom: auto;
+      left: 12px;
+      z-index: 4;
+      height: calc(52vh - 82px - env(safe-area-inset-top, 0px));
+      min-height: 0;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
     .background-image,
     .background-video {
-      filter: brightness(.58);
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      filter: none !important;
+      transition: none !important;
+    }
+
+    .hero.inline-playing .background-video {
+      filter: none;
     }
 
     .overlay {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      background: none !important;
       pointer-events: none;
-    }
-
-    .overlay::before,
-    .overlay::after {
-      position: absolute;
-      left: 0;
-      width: 100%;
-      height: 5px;
-      background: #00ffcc;
-      content: "";
-    }
-
-    .overlay::before {
-      top: 0;
-    }
-
-    .overlay::after {
-      bottom: 0;
     }
 
     .mobile-play-button {
       position: absolute;
-      top: 35vh;
+      top: 50%;
       left: 50%;
       z-index: 10 !important;
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 88px;
-      height: 88px;
+      width: 112px;
+      height: 112px;
       padding: 0;
       border: 0;
       background: transparent;
@@ -1008,10 +1023,11 @@
       cursor: pointer;
       filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .8));
       pointer-events: auto;
+      touch-action: manipulation;
     }
 
     .mobile-play-button i {
-      font-size: 76px;
+      font-size: 88px;
       line-height: 1;
     }
 
@@ -1030,7 +1046,7 @@
     }
 
     .hero.inline-playing .content-wrapper {
-      padding-top: 70vh !important;
+      padding-top: 52vh !important;
     }
 
     .hero.inline-playing .overlay {

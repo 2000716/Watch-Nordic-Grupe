@@ -635,14 +635,16 @@
     <main id="hovedinnhold">
 
         <div class="hero">
-            <img class="background-image" id="backgroundImage" src="" alt="Bakgrunnsbilde" />
-            <video id="trailerVideo" class="background-video" muted playsinline></video>
-            <button class="mobile-play-button" id="mobilePlayBtn" type="button" aria-label="Spill av" hidden>
-                <i class="fas fa-play" aria-hidden="true"></i>
-            </button>
+            <div class="detail-media-frame">
+                <img class="background-image" id="backgroundImage" src="" alt="Bakgrunnsbilde" />
+                <video id="trailerVideo" class="background-video" muted playsinline></video>
+                <button class="mobile-play-button" id="mobilePlayBtn" type="button" aria-label="Spill av" hidden>
+                    <i class="fas fa-play" aria-hidden="true"></i>
+                </button>
 
-            <div class="overlay"></div>
-            <div class="bottom-fade"></div>
+                <div class="overlay"></div>
+                <div class="bottom-fade"></div>
+            </div>
 
             <div id="videoControls" class="video-controls">
                 <button id="pauseBtn"><i class="fas fa-pause"></i></button>
