@@ -286,31 +286,73 @@
       castInfoEl.replaceChildren();
       const castLabel = type === "film" ? "Regissør" : "Skaper";
 
+      const legacyCast = document.createElement("div");
+      legacyCast.className = "cast-legacy";
       const pCast = document.createElement("p");
       pCast.textContent = `Medvirkende: ${data.skuespillere || "Ukjent"}`;
-      castInfoEl.appendChild(pCast);
+      legacyCast.appendChild(pCast);
 
       const pCreator = document.createElement("p");
       pCreator.textContent = `${castLabel}: ${data.skapere || data.regissor || "Ukjent"}`;
-      castInfoEl.appendChild(pCreator);
+      legacyCast.appendChild(pCreator);
+      castInfoEl.appendChild(legacyCast);
 
-      if (data.lisens) {
-        const pLicence = document.createElement("p");
-        pLicence.textContent = "Lisens: ";
-        if (data.kilde && erTryggUrl(data.kilde)) {
-          const aLicence = document.createElement("a");
-          aLicence.href = data.kilde;
-          aLicence.target = "_blank";
-          aLicence.rel = "noopener noreferrer";
-          aLicence.style.color = "#aaa";
-          aLicence.style.textDecoration = "none";
-          aLicence.textContent = data.lisens;
-          pLicence.appendChild(aLicence);
-        } else {
-          pLicence.append(document.createTextNode(data.lisens));
-        }
-        castInfoEl.appendChild(pLicence);
+      const personData = Array.isArray(data.medvirkende) && data.medvirkende.length
+        ? data.medvirkende
+        : [
+            ...(data.skuespillere || "").split(",").map(name => ({ name: name.trim(), role: "Skuespiller" })),
+            ...String(data.skapere || data.regissor || "").split(",").map(name => ({ name: name.trim(), role: castLabel }))
+          ];
+      const people = personData.filter(person => person && typeof person.name === "string" && person.name.trim());
+      if (people.length) {
+        const gallery = document.createElement("section");
+        gallery.className = "mobile-cast-gallery";
+        gallery.setAttribute("aria-label", "Medvirkende");
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Medvirkende";
+        gallery.appendChild(heading);
+
+        const list = document.createElement("div");
+        list.className = "mobile-cast-list";
+        people.forEach(person => {
+          const card = document.createElement("div");
+          card.className = "mobile-cast-person";
+
+          const imageWrap = document.createElement("div");
+          imageWrap.className = "mobile-cast-photo";
+          const profilePath = typeof person.profile_path === "string" ? person.profile_path : "";
+          if (/^\/[A-Za-z0-9/_-]+\.(?:jpg|jpeg|png|webp)$/i.test(profilePath)) {
+            const image = document.createElement("img");
+            image.src = `https://image.tmdb.org/t/p/w185${profilePath}`;
+            image.alt = "";
+            image.loading = "lazy";
+            image.decoding = "async";
+            image.addEventListener("error", () => {
+              imageWrap.textContent = person.name.trim().charAt(0).toUpperCase();
+            }, { once: true });
+            imageWrap.appendChild(image);
+          } else {
+            imageWrap.textContent = person.name.trim().charAt(0).toUpperCase();
+          }
+
+          const name = document.createElement("span");
+          name.className = "mobile-cast-name";
+          name.textContent = person.name.trim();
+          card.append(imageWrap, name);
+
+          if (typeof person.role === "string" && person.role.trim()) {
+            const role = document.createElement("small");
+            role.className = "mobile-cast-role";
+            role.textContent = person.role.trim();
+            card.appendChild(role);
+          }
+          list.appendChild(card);
+        });
+        gallery.appendChild(list);
+        castInfoEl.appendChild(gallery);
       }
+
     }
 
     if (erUtilgjengelig && watchBtn) {
@@ -1359,12 +1401,77 @@
     });
   }
 
+  function visMedieinformasjon(container) {
+    container.querySelector(".media-facts")?.remove();
+
+    const section = document.createElement("section");
+    section.className = "media-facts";
+    section.setAttribute("aria-label", "Informasjon om tittelen");
+
+    const heading = document.createElement("h2");
+    heading.textContent = "Informasjon";
+    section.appendChild(heading);
+
+    const facts = document.createElement("dl");
+    const metadata = Array.isArray(data.metadata) ? data.metadata : [];
+    const toText = value => {
+      if (Array.isArray(value)) return value.filter(item => typeof item === "string" && item.trim()).join(", ");
+      return typeof value === "string" ? value.trim() : "";
+    };
+    const formattedRelease = toText(data.utgitt);
+    const releaseDate = formattedRelease ? new Date(formattedRelease) : null;
+    const releaseText = releaseDate && !Number.isNaN(releaseDate.getTime())
+      ? releaseDate.toLocaleDateString("no-NO", { day: "numeric", month: "long", year: "numeric" })
+      : (formattedRelease || toText(metadata[0]));
+    const audio = (Array.isArray(data.audioLanguages) ? data.audioLanguages : [])
+      .map(language => typeof language === "string" ? language : language.label || language.code)
+      .filter(Boolean);
+    const languageText = toText(data.sprak)
+      || audio.join(", ");
+    const values = [
+      ["Studio", toText(data.studio)],
+      ["Utgitt", releaseText],
+      ["Lengde", toText(data.lengde) || toText(metadata[3])],
+      ["Aldersgrense", toText(data.aldersgrense) || toText(metadata[1])],
+      ["Opphavsregion", toText(data.opphavsregion)],
+      ...(toText(data.lisens) ? [["Lisens", toText(data.lisens)]] : []),
+      ["Språk", languageText]
+    ];
+
+    values.forEach(([label, value]) => {
+      const row = document.createElement("div");
+      row.className = "media-fact";
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      description.textContent = value || "Ikke oppgitt";
+
+      if (label === "Lisens" && value && data.kilde && erTryggUrl(data.kilde)) {
+        const link = document.createElement("a");
+        link.href = data.kilde;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = value;
+        description.replaceChildren(link);
+      }
+
+      row.append(term, description);
+      facts.appendChild(row);
+    });
+
+    section.appendChild(facts);
+    container.insertBefore(section, container.firstChild);
+  }
+
   async function byggAnbefalingerEllerEpisoder() {
     const recommendationsDiv = document.querySelector(".recommendations");
     if (!recommendationsDiv || !data) return;
 
     if (type === "serie" && data.sesonger) {
-      if (document.getElementById("seasonButtons")) return;
+      if (document.getElementById("seasonButtons")) {
+        visMedieinformasjon(recommendationsDiv);
+        return;
+      }
 
       recommendationsDiv.replaceChildren();
       const seasonButtons = document.createElement("div");
@@ -1391,10 +1498,15 @@
       }
 
       if (sesongNumre.length > 0) visSesong(sesongNumre[0]);
+      visMedieinformasjon(recommendationsDiv);
 
     } else {
       const gallery = document.getElementById("recommendationGallery");
-      if (!gallery || gallery.children.length > 0 || gallery.dataset.laster === "true") return;
+      if (!gallery) return;
+      if (gallery.children.length > 0 || gallery.dataset.laster === "true") {
+        visMedieinformasjon(recommendationsDiv);
+        return;
+      }
       gallery.dataset.laster = "true";
 
       const tittelEl = document.querySelector(".recommendations h2");
@@ -1454,6 +1566,7 @@
       } finally {
         gallery.dataset.laster = "false";
       }
+      visMedieinformasjon(recommendationsDiv);
     }
   }
 

@@ -964,6 +964,11 @@
         document.getElementById("inpVisIBanner").checked = innholdHarBanner(data);
         document.getElementById("inpRegissor").value = data.regissor || "";
         document.getElementById("inpSkuespillere").value = data.skuespillere || "";
+        document.getElementById("inpMedvirkende").value = JSON.stringify(data.medvirkende || []);
+        document.getElementById("inpStudio").value = Array.isArray(data.studio) ? data.studio.join(", ") : (data.studio || "");
+        document.getElementById("inpUtgitt").value = data.utgitt || "";
+        document.getElementById("inpOpphavsregion").value = Array.isArray(data.opphavsregion) ? data.opphavsregion.join(", ") : (data.opphavsregion || "");
+        document.getElementById("inpSprak").value = Array.isArray(data.sprak) ? data.sprak.join(", ") : (data.sprak || "");
         document.getElementById("inpLisens").value = data.lisens || "";
         const erBlenderFilm = samling === "filmer" && (
             String(data.kilde || "").includes("blender.org") ||
@@ -972,11 +977,13 @@
         document.getElementById("inpBlenderFilm").checked = erBlenderFilm;
         oppdaterBlenderLisens();
 
+        document.getElementById("metaAldersgrense").value = data.aldersgrense || "";
+        document.getElementById("metaVarighet").value = data.lengde || "";
         if (data.metadata && Array.isArray(data.metadata)) {
             document.getElementById("metaAar").value = data.metadata[0] || "";
-            document.getElementById("metaAldersgrense").value = data.metadata[1] || "";
+            document.getElementById("metaAldersgrense").value = data.aldersgrense || data.metadata[1] || "";
             document.getElementById("metaSjanger").value = data.metadata[2] || "";
-            document.getElementById("metaVarighet").value = data.metadata[3] || "";
+            document.getElementById("metaVarighet").value = data.lengde || data.metadata[3] || "";
         }
 
         document.getElementById("inpBakgrunn").value = data.bakgrunn || "";
@@ -1025,6 +1032,14 @@
 
         const pubDateVal = document.getElementById("inpPublishDate").value;
         const expDateVal = document.getElementById("inpExpireDate").value;
+        let medvirkende;
+        try {
+            medvirkende = JSON.parse(document.getElementById("inpMedvirkende").value || "[]");
+            if (!Array.isArray(medvirkende)) throw new Error("Ugyldig medvirkende-data.");
+        } catch {
+            visMelding("Kunne ikke lagre TMDB-medvirkende. Hent metadata på nytt.", "error");
+            return;
+        }
 
         let obj = {
             tittel: tittel,
@@ -1040,8 +1055,15 @@
             posterVertikal: document.getElementById("inpPosterVertikal").value.trim(),
             beskrivelse: document.getElementById("inpBeskrivelse").value.trim(),
             metadata: metadataArray,
+            aldersgrense: document.getElementById("metaAldersgrense").value.trim(),
+            lengde: document.getElementById("metaVarighet").value.trim(),
             skuespillere: document.getElementById("inpSkuespillere").value.trim(),
             regissor: document.getElementById("inpRegissor").value.trim(),
+            medvirkende,
+            studio: document.getElementById("inpStudio").value.trim(),
+            utgitt: document.getElementById("inpUtgitt").value.trim(),
+            opphavsregion: document.getElementById("inpOpphavsregion").value.trim(),
+            sprak: document.getElementById("inpSprak").value.trim(),
             lisens: document.getElementById("inpLisens").value.trim(),
             audioLanguages: [{ code: "en", label: "Engelsk" }],
             subtitleLanguages: [{ code: "no", label: "Norsk" }],
@@ -1266,6 +1288,19 @@
 
         const releaseDate = details.release_date || details.first_air_date || "";
         document.getElementById("metaAar").value = releaseDate.slice(0, 4);
+        document.getElementById("inpUtgitt").value = releaseDate;
+        document.getElementById("inpStudio").value = (details.production_companies || [])
+            .map(company => company.name)
+            .filter(Boolean)
+            .join(", ");
+        document.getElementById("inpOpphavsregion").value = (details.production_countries || [])
+            .map(country => country.name)
+            .filter(Boolean)
+            .join(", ") || (details.origin_country || []).join(", ");
+        document.getElementById("inpSprak").value = (details.spoken_languages || [])
+            .map(language => language.name)
+            .filter(Boolean)
+            .join(", ");
         document.getElementById("metaAldersgrense").value = mediaType === "tv"
             ? details.content_ratings?.results?.find(item => item.iso_3166_1 === "NO")?.rating || ""
             : details.release_dates?.results?.find(item => item.iso_3166_1 === "NO")
@@ -1282,10 +1317,25 @@
             ? (details.created_by || []).map(person => person.name)
             : crew.filter(person => person.job === "Director").map(person => person.name);
         document.getElementById("inpRegissor").value = creators.join(", ");
-        document.getElementById("inpSkuespillere").value = (details.credits?.cast || [])
-            .slice(0, 8)
+        const cast = (details.credits?.cast || []).slice(0, 8);
+        document.getElementById("inpSkuespillere").value = cast
             .map(person => person.name)
             .join(", ");
+        const creatorPeople = mediaType === "tv"
+            ? (details.created_by || [])
+            : crew.filter(person => person.job === "Director");
+        document.getElementById("inpMedvirkende").value = JSON.stringify([
+            ...cast.map(person => ({
+                name: person.name,
+                role: "Skuespiller",
+                profile_path: person.profile_path || ""
+            })),
+            ...creatorPeople.map(person => ({
+                name: person.name,
+                role: mediaType === "tv" ? "Skaper" : "Regissør",
+                profile_path: person.profile_path || ""
+            }))
+        ]);
 
         const poster = details.poster_path ? `https://image.tmdb.org/t/p/original${details.poster_path}` : "";
         const backdrop = details.backdrop_path ? `https://image.tmdb.org/t/p/original${details.backdrop_path}` : "";
