@@ -87,6 +87,14 @@
     display: none !important;
   }
 
+  .inline-player-controls {
+    display: none;
+  }
+
+  .inline-player-controls[hidden] {
+    display: none !important;
+  }
+
   .overlay {
     position: absolute;
     inset: 0;
@@ -975,16 +983,16 @@
     .detail-media-frame {
       position: relative;
       inset: auto;
-      align-self: center;
-      width: calc(100% - 24px);
+      align-self: stretch;
+      width: 100%;
       height: auto;
-      aspect-ratio: 16 / 9;
+      aspect-ratio: 16 / 10;
       flex: 0 0 auto;
-      margin: calc(70px + env(safe-area-inset-top, 0px)) auto 12px;
+      margin: calc(70px + env(safe-area-inset-top, 0px)) 0 12px;
       z-index: 4;
       min-height: 0;
       overflow: hidden;
-      border-radius: 10px;
+      border-radius: 0;
     }
 
     .background-image,
@@ -1046,6 +1054,81 @@
     .mobile-play-button:focus-visible {
       outline: 3px solid #fff;
       outline-offset: 4px;
+    }
+
+    .inline-player-controls:not([hidden]) {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      background: rgba(0, 0, 0, .86);
+      color: #fff;
+      font-size: 11px;
+    }
+
+    .inline-player-seek-row,
+    .inline-player-button-row,
+    .inline-player-transport,
+    .inline-player-volume {
+      display: flex;
+      align-items: center;
+    }
+
+    .inline-player-seek-row {
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .inline-player-seek-row input {
+      flex: 1;
+      min-width: 0;
+      accent-color: #00ffcc;
+      touch-action: manipulation;
+    }
+
+    .inline-player-button-row {
+      justify-content: space-between;
+      min-height: 44px;
+    }
+
+    .inline-player-transport {
+      gap: 2px;
+    }
+
+    .inline-player-volume {
+      gap: 2px;
+    }
+
+    .inline-player-controls button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #fff;
+      font-size: 17px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .inline-player-volume input {
+      width: 54px;
+      accent-color: #00ffcc;
+      touch-action: manipulation;
+    }
+
+    .inline-player-controls button:focus-visible,
+    .inline-player-controls input:focus-visible {
+      outline: 2px solid #00ffcc;
+      outline-offset: 1px;
     }
 
     .content-wrapper {

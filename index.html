@@ -644,6 +644,35 @@
 
                 <div class="overlay"></div>
                 <div class="bottom-fade"></div>
+                <div class="inline-player-controls" id="inlinePlayerControls" hidden>
+                    <div class="inline-player-seek-row">
+                        <span id="inlineCurrentTime">0:00</span>
+                        <input id="inlineSeek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Spol i videoen">
+                        <span id="inlineDuration">0:00</span>
+                    </div>
+                    <div class="inline-player-button-row">
+                        <div class="inline-player-transport">
+                            <button id="inlineRewindBtn" type="button" aria-label="10 sekunder tilbake">
+                                <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                            </button>
+                            <button id="inlinePlayPauseBtn" type="button" aria-label="Pause">
+                                <i class="fas fa-pause" aria-hidden="true"></i>
+                            </button>
+                            <button id="inlineForwardBtn" type="button" aria-label="10 sekunder frem">
+                                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="inline-player-volume">
+                            <button id="inlineMuteBtn" type="button" aria-label="Demp lyd">
+                                <i class="fas fa-volume-high" aria-hidden="true"></i>
+                            </button>
+                            <input id="inlineVolume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volum">
+                            <button id="inlineFullscreenBtn" type="button" aria-label="Fullskjerm">
+                                <i class="fas fa-expand" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div id="videoControls" class="video-controls">

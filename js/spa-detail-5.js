@@ -21,7 +21,7 @@
   let erUtgått = false;
   let erUtilgjengelig = false;
 
-  let watchBtn, addToListBtn, bgImg, mobilePlayBtn;
+  let watchBtn, addToListBtn, bgImg, mobilePlayBtn, inlineControls;
 
   // SIKKERHET: Stripper potensielt skadelig kode og tagger
   function sanitizeInput(str) {
@@ -151,6 +151,7 @@
     addToListBtn = document.getElementById("addToListBtn");
     bgImg = document.getElementById("backgroundImage");
     mobilePlayBtn = document.getElementById("mobilePlayBtn");
+    inlineControls = document.getElementById("inlinePlayerControls");
 
     document.title = data.tittel ? `${data.tittel} - Watch Nordic` : "Watch Nordic";
 
@@ -290,6 +291,7 @@
     if (watchBtn) watchBtn.addEventListener("click", handterWatchClick);
     if (addToListBtn) addToListBtn.addEventListener("click", handterListClick);
     if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", startInlinePlayback);
+    initInlinePlayerControls();
 
     initTrailer();
 
@@ -639,13 +641,14 @@
       trailerVideo.style.display = "none";
       trailerVideo.style.opacity = "0";
       heroEl.classList.remove("inline-playing");
+      if (inlineControls) inlineControls.hidden = true;
       if (bgImg) bgImg.style.opacity = "1";
       mobilePlayBtn.hidden = false;
     };
 
     trailerVideo.pause();
     trailerVideo.src = videoUrl;
-    trailerVideo.controls = true;
+    trailerVideo.controls = false;
     trailerVideo.muted = false;
     trailerVideo.preload = "metadata";
     trailerVideo.style.display = "block";
@@ -653,6 +656,8 @@
     heroEl.classList.add("inline-playing");
     if (bgImg) bgImg.style.opacity = "0";
     mobilePlayBtn.hidden = true;
+    if (inlineControls) inlineControls.hidden = false;
+    updateInlinePlayerControls(trailerVideo);
     trailerVideo.addEventListener("error", () => {
       console.warn("Kunne ikke laste avspillingen på denne enheten.");
       restoreBackground();
@@ -667,6 +672,141 @@
       console.warn("Kunne ikke starte avspillingen på denne enheten.", error);
       restoreBackground();
     }
+  }
+
+  function formatInlineTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const total = Math.floor(seconds);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const remainingSeconds = total % 60;
+    const time = `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}` : time;
+  }
+
+  function updateInlinePlayerControls(video) {
+    if (!video) return;
+    const playButton = document.getElementById("inlinePlayPauseBtn");
+    const muteButton = document.getElementById("inlineMuteBtn");
+    const seek = document.getElementById("inlineSeek");
+    const volume = document.getElementById("inlineVolume");
+    const currentTime = document.getElementById("inlineCurrentTime");
+    const duration = document.getElementById("inlineDuration");
+
+    if (playButton) {
+      playButton.innerHTML = video.paused
+        ? '<i class="fas fa-play" aria-hidden="true"></i>'
+        : '<i class="fas fa-pause" aria-hidden="true"></i>';
+      playButton.setAttribute("aria-label", video.paused ? "Spill av" : "Pause");
+    }
+    if (muteButton) {
+      const muted = video.muted || video.volume === 0;
+      muteButton.innerHTML = muted
+        ? '<i class="fas fa-volume-xmark" aria-hidden="true"></i>'
+        : '<i class="fas fa-volume-high" aria-hidden="true"></i>';
+      muteButton.setAttribute("aria-label", muted ? "Slå på lyd" : "Demp lyd");
+    }
+    if (seek) {
+      const total = Number.isFinite(video.duration) ? video.duration : 0;
+      seek.max = String(total);
+      seek.value = String(total ? Math.min(video.currentTime, total) : 0);
+    }
+    if (volume) volume.value = String(video.muted ? 0 : video.volume);
+    if (currentTime) currentTime.textContent = formatInlineTime(video.currentTime);
+    if (duration) duration.textContent = formatInlineTime(video.duration);
+  }
+
+  function initInlinePlayerControls() {
+    const video = document.getElementById("trailerVideo");
+    if (!video) return;
+
+    const playButton = document.getElementById("inlinePlayPauseBtn");
+    const rewindButton = document.getElementById("inlineRewindBtn");
+    const forwardButton = document.getElementById("inlineForwardBtn");
+    const muteButton = document.getElementById("inlineMuteBtn");
+    const fullscreenButton = document.getElementById("inlineFullscreenBtn");
+    const seek = document.getElementById("inlineSeek");
+    const volume = document.getElementById("inlineVolume");
+
+    if (playButton) {
+      playButton.addEventListener("click", () => {
+        if (video.paused) {
+          video.play().catch(error => console.warn("Kunne ikke starte avspillingen.", error));
+        } else {
+          video.pause();
+        }
+      });
+    }
+    if (rewindButton) {
+      rewindButton.addEventListener("click", () => {
+        video.currentTime = Math.max(0, video.currentTime - 10);
+      });
+    }
+    if (forwardButton) {
+      forwardButton.addEventListener("click", () => {
+        const end = Number.isFinite(video.duration) ? video.duration : video.currentTime + 10;
+        video.currentTime = Math.min(end, video.currentTime + 10);
+      });
+    }
+    if (muteButton) {
+      muteButton.addEventListener("click", () => {
+        video.muted = !video.muted;
+        updateInlinePlayerControls(video);
+      });
+    }
+    if (seek) {
+      seek.addEventListener("input", () => {
+        const value = Number(seek.value);
+        if (Number.isFinite(value)) video.currentTime = value;
+      });
+    }
+    if (volume) {
+      volume.addEventListener("input", () => {
+        video.volume = Number(volume.value);
+        video.muted = video.volume === 0;
+        updateInlinePlayerControls(video);
+      });
+    }
+    if (fullscreenButton) {
+      fullscreenButton.addEventListener("click", async () => {
+        if (!inlineControls) return;
+        inlineControls.hidden = true;
+        video.controls = true;
+        try {
+          if (typeof video.webkitEnterFullscreen === "function") {
+            video.webkitEnterFullscreen();
+          } else if (typeof video.requestFullscreen === "function") {
+            await video.requestFullscreen();
+          } else {
+            throw new Error("Fullskjerm støttes ikke av denne nettleseren.");
+          }
+        } catch (error) {
+          video.controls = false;
+          inlineControls.hidden = false;
+          console.warn("Kunne ikke åpne videoen i fullskjerm.", error);
+        }
+      });
+    }
+
+    const heroEl = document.querySelector(".hero");
+    const updateFullscreenState = () => {
+      const inlinePlaybackActive = heroEl?.classList.contains("inline-playing") || false;
+      const isFullscreen = inlinePlaybackActive
+        && (document.fullscreenElement === video || video.webkitDisplayingFullscreen === true);
+      video.controls = isFullscreen;
+      if (inlineControls) inlineControls.hidden = !inlinePlaybackActive || isFullscreen;
+    };
+
+    video.addEventListener("webkitbeginfullscreen", () => {
+      video.controls = true;
+      if (inlineControls) inlineControls.hidden = true;
+    });
+    video.addEventListener("webkitendfullscreen", updateFullscreenState);
+    document.addEventListener("fullscreenchange", updateFullscreenState);
+    ["play", "pause", "timeupdate", "loadedmetadata", "durationchange", "volumechange", "ended"].forEach(eventName => {
+      video.addEventListener(eventName, () => updateInlinePlayerControls(video));
+    });
+    updateInlinePlayerControls(video);
   }
 
   async function handterListClick() {
