@@ -1405,10 +1405,15 @@
             }
 
             const encodedFilePath = mp4File.name.split("/").map(encodeURIComponent).join("/");
-            if (document.getElementById("inpId")?.hasAttribute("data-redigerer")) {
-                window.nullstillSkjema();
+            const idInput = document.getElementById("inpId");
+            const typeInput = document.getElementById("inpType");
+            if (idInput?.hasAttribute("data-redigerer") && typeInput.value !== "filmer") {
+                setArchiveStatus("Internet Archive-lenker kan bare legges til når du redigerer en film.", true);
+                return;
             }
-            document.getElementById("inpType").value = "filmer";
+            if (!idInput?.hasAttribute("data-redigerer")) {
+                typeInput.value = "filmer";
+            }
             window.byttInnholdsType();
             document.getElementById("inpVideoUrl").value =
                 `https://archive.org/download/${encodeURIComponent(result.identifier)}/${encodedFilePath}`;
