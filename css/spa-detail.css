@@ -74,6 +74,14 @@
     filter: brightness(.8);
   }
 
+  .mobile-play-button {
+    display: none;
+  }
+
+  .mobile-play-button[hidden] {
+    display: none !important;
+  }
+
   .overlay {
     position: absolute;
     inset: 0;
@@ -951,5 +959,77 @@
     .footer-links {
       grid-template-columns: repeat(2, 1fr) !important;
       gap: 15px !important;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .background-image {
+      filter: brightness(.58);
+    }
+
+    .mobile-play-button {
+      position: absolute;
+      top: 35vh;
+      left: 50%;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 104px;
+      height: 104px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #00ffcc;
+      color: #050f11;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      box-shadow: 0 0 32px rgba(0, 255, 204, .28);
+    }
+
+    .mobile-play-button i {
+      font-size: 30px;
+      margin-left: 4px;
+    }
+
+    .mobile-play-button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .mobile-play-button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 4px;
+    }
+
+    .content-wrapper {
+      padding-top: 52vh !important;
+    }
+
+    .hero.inline-playing .content-wrapper {
+      padding-top: 70vh !important;
+    }
+
+    .hero.inline-playing .overlay {
+      display: none !important;
+    }
+
+    .logo-container {
+      justify-content: flex-start !important;
+      text-align: left;
+    }
+
+    .metadata {
+      justify-content: flex-start !important;
+      text-align: left;
+    }
+
+    #watchBtn {
+      display: none !important;
     }
   }

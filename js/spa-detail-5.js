@@ -21,7 +21,7 @@
   let erUtgått = false;
   let erUtilgjengelig = false;
 
-  let watchBtn, addToListBtn, bgImg;
+  let watchBtn, addToListBtn, bgImg, mobilePlayBtn;
 
   // SIKKERHET: Stripper potensielt skadelig kode og tagger
   function sanitizeInput(str) {
@@ -150,6 +150,7 @@
     watchBtn = document.getElementById("watchBtn");
     addToListBtn = document.getElementById("addToListBtn");
     bgImg = document.getElementById("backgroundImage");
+    mobilePlayBtn = document.getElementById("mobilePlayBtn");
 
     document.title = data.tittel ? `${data.tittel} - Watch Nordic` : "Watch Nordic";
 
@@ -288,6 +289,7 @@
 
     if (watchBtn) watchBtn.addEventListener("click", handterWatchClick);
     if (addToListBtn) addToListBtn.addEventListener("click", handterListClick);
+    if (mobilePlayBtn) mobilePlayBtn.addEventListener("click", startInlinePlayback);
 
     initTrailer();
 
@@ -334,11 +336,6 @@
 
     document.body.classList.add("loaded");
     hideDetailLoader();
-    if (!erTryggUrl((window.innerWidth <= 768 && data.bakgrunnMobil) ? data.bakgrunnMobil : data.bakgrunn || "")) {
-      window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
-    } else if (bgImg?.complete && bgImg.naturalWidth > 0) {
-      window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
-    }
   }
 
   /* ==========================================
@@ -357,12 +354,10 @@
       bgImg.onload = () => {
         bgImg.style.opacity = "1";
         if (heroEl) heroEl.style.backgroundColor = "transparent";
-        window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
       };
       bgImg.onerror = () => {
         bgImg.style.opacity = "0";
         if (heroEl) heroEl.style.backgroundColor = "#050F11";
-        window.dispatchEvent(new CustomEvent("spa:detail-ready", { detail: { name: navn } }));
       };
       bgImg.src = bildeUrl;
     } else {
@@ -462,6 +457,12 @@
         const aldersBegrenset = !sjekkAldersgrense(profilData);
         watchBtn.disabled = erUtilgjengelig || aldersBegrenset;
         watchBtn.classList.toggle("locked", erUtilgjengelig || aldersBegrenset);
+        if (mobilePlayBtn) {
+          mobilePlayBtn.disabled = erUtilgjengelig || aldersBegrenset;
+          mobilePlayBtn.title = aldersBegrenset
+            ? "Denne profilen har ikke tilgang på grunn av aldersgrense."
+            : "";
+        }
         if (aldersBegrenset) {
           watchBtn.title = "Denne profilen har ikke tilgang på grunn av aldersgrense.";
         } else {
@@ -572,6 +573,99 @@
         epNr = Object.keys(data.sesonger[sesongNr].episoder)[0];
       }
       window.spaNavigate(`./film-mal.html?navn=${encodeURIComponent(navn)}&sesong=${encodeURIComponent(sesongNr)}&episode=${encodeURIComponent(epNr)}&returUrl=${returUrl}`);
+    }
+  }
+
+  function getInlineEpisode() {
+    const sesonger = data.sesonger || {};
+    let sisteEp = null;
+    try {
+      sisteEp = JSON.parse(localStorage.getItem(`${navn}-siste-episode`));
+    } catch (error) {
+      console.warn("Kunne ikke lese avspillingsfremdrift.");
+    }
+
+    const sisteEpisode = sisteEp
+      ? sesonger[sisteEp.sesong]?.episoder?.[sisteEp.episode]
+      : null;
+    const sisteVideoUrl = sisteEpisode?.videoUrl || sisteEpisode?.video || sisteEpisode?.src || "";
+    if (erTryggUrl(sisteVideoUrl)) {
+      return {
+        sesong: sisteEp.sesong,
+        episode: sisteEp.episode,
+        videoUrl: sisteVideoUrl
+      };
+    }
+
+    for (const [sesongNr, sesong] of Object.entries(sesonger)) {
+      for (const [episodeNr, episode] of Object.entries(sesong.episoder || {})) {
+        const videoUrl = episode.videoUrl || episode.video || episode.src || "";
+        if (erTryggUrl(videoUrl)) {
+          return { sesong: sesongNr, episode: episodeNr, videoUrl };
+        }
+      }
+    }
+    return null;
+  }
+
+  function getInlineVideoUrl() {
+    if (!data) return "";
+    if (type === "serie") return getInlineEpisode()?.videoUrl || "";
+    const videoUrl = data.videoUrl || data.video || data.src || "";
+    return erTryggUrl(videoUrl) ? videoUrl : "";
+  }
+
+  async function startInlinePlayback() {
+    if (!mobilePlayBtn || mobilePlayBtn.disabled || erUtilgjengelig) return;
+
+    const inlineEpisode = type === "serie" ? getInlineEpisode() : null;
+    const videoUrl = inlineEpisode?.videoUrl || getInlineVideoUrl();
+    const trailerVideo = document.getElementById("trailerVideo");
+    const heroEl = document.querySelector(".hero");
+    if (!videoUrl || !trailerVideo || !heroEl) return;
+
+    if (inlineEpisode) {
+      localStorage.setItem(`${navn}-siste-episode`, JSON.stringify({
+        sesong: inlineEpisode.sesong,
+        episode: inlineEpisode.episode
+      }));
+    }
+
+    const restoreBackground = () => {
+      trailerVideo.pause();
+      trailerVideo.removeAttribute("src");
+      trailerVideo.load();
+      trailerVideo.controls = false;
+      trailerVideo.style.display = "none";
+      trailerVideo.style.opacity = "0";
+      heroEl.classList.remove("inline-playing");
+      if (bgImg) bgImg.style.opacity = "1";
+      mobilePlayBtn.hidden = false;
+    };
+
+    trailerVideo.pause();
+    trailerVideo.src = videoUrl;
+    trailerVideo.controls = true;
+    trailerVideo.muted = false;
+    trailerVideo.preload = "metadata";
+    trailerVideo.style.display = "block";
+    trailerVideo.style.opacity = "1";
+    heroEl.classList.add("inline-playing");
+    if (bgImg) bgImg.style.opacity = "0";
+    mobilePlayBtn.hidden = true;
+    trailerVideo.addEventListener("error", () => {
+      console.warn("Kunne ikke laste avspillingen på denne enheten.");
+      restoreBackground();
+    }, { once: true });
+
+    try {
+      await trailerVideo.play();
+      status = "påbegynt";
+      oppdaterWatchKnapp();
+      lagreProfilDataTilSkyen();
+    } catch (error) {
+      console.warn("Kunne ikke starte avspillingen på denne enheten.", error);
+      restoreBackground();
     }
   }
 
@@ -791,6 +885,23 @@
     const soundBtn = document.getElementById("soundBtn");
 
     const erMobil = window.innerWidth <= 768;
+    const erTelefon = window.innerWidth <= 767;
+
+    if (erTelefon) {
+      if (trailerVideo) {
+        trailerVideo.pause();
+        trailerVideo.removeAttribute("src");
+        trailerVideo.controls = false;
+        trailerVideo.style.display = "none";
+      }
+      if (videoControls) videoControls.style.display = "none";
+      if (mobilePlayBtn) {
+        mobilePlayBtn.hidden = !getInlineVideoUrl();
+        mobilePlayBtn.disabled = erUtilgjengelig;
+      }
+      if (bgImg) bgImg.style.opacity = "1";
+      return;
+    }
 
     if (data.trailer && data.trailer.trim() !== "" && erTryggUrl(data.trailer) && trailerVideo && !erMobil) {
       trailerVideo.src = data.trailer;
