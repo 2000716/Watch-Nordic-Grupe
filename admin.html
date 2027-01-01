@@ -79,7 +79,7 @@
                     <h2>Filmoversikt</h2>
                     <input type="text" id="sokFilmer" placeholder="Søk i filmer..." class="spa-inline-admin-12" data-spa-input="spa-handler-admin-18">
                 </div>
-                <p class="spa-inline-admin-13"><i class="fas fa-info-circle spa-inline-admin-14"></i> Klikk på en filmrad i tabellen for å redigere dens oppsett.</p>
+                <p class="spa-inline-admin-13"><i class="fas fa-info-circle spa-inline-admin-14"></i> Bryterne lagres med en gang. Klikk på resten av raden for å redigere filmen.</p>
                 <table>
                     <thead>
                         <tr>
@@ -101,13 +101,15 @@
                     <h2>Serieoversikt</h2>
                     <input type="text" id="sokSerier" placeholder="Søk i serier..." class="spa-inline-admin-17" data-spa-input="spa-handler-admin-19">
                 </div>
-                <p class="spa-inline-admin-18"><i class="fas fa-info-circle spa-inline-admin-19"></i> Klikk på en serierad i tabellen for å redigere dens oppsett.</p>
+                <p class="spa-inline-admin-18"><i class="fas fa-info-circle spa-inline-admin-19"></i> Bryterne lagres med en gang. Klikk på resten av raden for å redigere serien.</p>
                 <table>
                     <thead>
                         <tr>
                             <th>ID</th>
                             <th>Tittel</th>
                             <th>Sesonger</th>
+                            <th>Publisering</th>
+                            <th>Hovedbanner</th>
                             <th>Handlinger</th>
                         </tr>
                     </thead>
@@ -145,7 +147,7 @@
                 <div class="gallery-admin-heading">
                     <div>
                         <h2>Galleriadministrasjon</h2>
-                        <p>Bygg hver rad med valgte filmer og serier. Rekkefølgen her styrer hva som vises på plattformen.</p>
+                        <p>Velg visningsformat og størrelse, og bygg hvert galleri med filmer og serier i ønsket rekkefølge.</p>
                     </div>
                 </div>
                 <div class="gallery-admin-layout">
@@ -166,6 +168,32 @@
                                 <label for="galleryOrder">Rekkefølge på forsiden</label>
                                 <input id="galleryOrder" type="number" min="0" step="1" value="0">
                             </div>
+                        </div>
+                        <div class="gallery-admin-fields">
+                            <div>
+                                <label for="galleryLayout">Visningsformat</label>
+                                <select id="galleryLayout">
+                                    <option value="carousel">Horisontal rad / karusell</option>
+                                    <option value="grid">Rutenett</option>
+                                    <option value="top10">Topp 10-liste</option>
+                                    <option value="featured">Utvalgte store bannere</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="galleryCardSize">Kortstørrelse</label>
+                                <select id="galleryCardSize">
+                                    <option value="compact">Kompakt</option>
+                                    <option value="standard" selected>Standard</option>
+                                    <option value="large">Stor</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="gallery-admin-fields">
+                            <div>
+                                <label for="galleryColumns">Antall kolonner (rutenett)</label>
+                                <input id="galleryColumns" type="number" min="1" max="8" step="1" value="4">
+                            </div>
+                            <p class="gallery-setting-help">Kortstørrelsen gjelder alle formatene. Antall kolonner brukes når visningsformatet er rutenett.</p>
                         </div>
                         <label for="galleryItemSelect">Velg en film eller serie</label>
                         <div class="gallery-add-row">
@@ -189,6 +217,10 @@
                                 <p>Rediger for å endre tittel, innhold eller rekkefølge.</p>
                             </div>
                         </div>
+                        <label for="galleryManageSelect">Velg galleri</label>
+                        <select id="galleryManageSelect">
+                            <option value="">Velg et eksisterende galleri</option>
+                        </select>
                         <div id="galleryList" class="management-list"></div>
                     </section>
                 </div>
@@ -197,7 +229,7 @@
             <!-- TAB 4: LEGG TIL / REDIGER INNHOLD -->
             <div id="tabLeggTil" class="tab-content hidden">
                 <h2 id="skjemaTittelHeading">Legg til ny tittel</h2>
-                <p id="skjemaUnderTekst">Fyll ut skjemaet. Nye filmer lagres som upubliserte og publiseres fra filmlisten.</p>
+                <p id="skjemaUnderTekst">Fyll ut skjemaet. Nye titler lagres som upubliserte og publiseres fra innholdslisten.</p>
 
                 <div class="spa-inline-admin-21">
                     <div class="form-grid">

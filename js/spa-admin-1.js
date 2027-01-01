@@ -129,45 +129,51 @@
         }
     }
 
-    function filmErPublisert(item) {
+    function innholdErPublisert(item) {
         return item.publisert !== false;
     }
 
-    function filmHarBanner(item) {
+    function innholdHarBanner(item) {
         return item.visIBanner === true
             || (item.visIBanner === undefined && Boolean(item.banner || item.bannerMobil));
     }
 
-    function lagFilmBryter(field, checked, tittel) {
+    function lagInnholdsbryter(field, checked, tittel) {
         const label = field === "publisert"
             ? (checked ? "Publisert" : "Upublisert")
             : (checked ? "Vises i banner" : "Ikke i banner");
         const ariaLabel = field === "publisert" ? `Publisering: ${tittel}` : `Hovedbanner: ${tittel}`;
-        return `<label class="admin-switch"><input type="checkbox" data-film-setting="${field}" aria-label="${escapeHtml(ariaLabel)}" ${checked ? "checked" : ""}><span class="admin-switch-track"></span><span class="admin-switch-state">${label}</span></label>`;
+        return `<label class="admin-switch"><input type="checkbox" data-content-setting="${field}" aria-label="${escapeHtml(ariaLabel)}" ${checked ? "checked" : ""}><span class="admin-switch-track"></span><span class="admin-switch-state">${label}</span></label>`;
     }
 
-    document.getElementById("filmTableBody")?.addEventListener("change", async event => {
-        const input = event.target.closest("input[data-film-setting]");
+    async function lagreInnholdsstatus(event) {
+        const input = event.target.closest("input[data-content-setting]");
         if (!input) return;
 
-        const row = input.closest("tr[data-film-id]");
-        const id = row?.dataset.filmId;
-        const field = input.dataset.filmSetting;
-        const item = adminFilmer.find(film => film.id === id);
+        const row = input.closest("tr[data-content-id]");
+        const id = row?.dataset.contentId;
+        const collectionName = row?.dataset.contentCollection;
+        const field = input.dataset.contentSetting;
+        const items = collectionName === "filmer" ? adminFilmer : collectionName === "serier" ? adminSerier : null;
+        const item = items?.find(content => content.id === id);
         if (!id || !item || !["publisert", "visIBanner"].includes(field)) return;
 
-        const previousValue = field === "publisert" ? filmErPublisert(item) : filmHarBanner(item);
+        const previousValue = field === "publisert" ? innholdErPublisert(item) : innholdHarBanner(item);
         const nextValue = input.checked;
         if (field === "visIBanner" && nextValue && !item.banner && !item.bannerMobil) {
             input.checked = previousValue;
-            visMelding("Legg til et bannerbilde i filminnstillingene før du slår på banneret.", "error");
+            visMelding("Legg til et bannerbilde i innstillingene for tittelen før du slår på banneret.", "error");
             return;
         }
 
         input.disabled = true;
         try {
-            await setDoc(doc(db, "filmer", id), { [field]: nextValue }, { merge: true });
-            adminFilmer = adminFilmer.map(film => film.id === id ? { ...film, [field]: nextValue } : film);
+            await setDoc(doc(db, collectionName, id), { [field]: nextValue }, { merge: true });
+            if (collectionName === "filmer") {
+                adminFilmer = adminFilmer.map(content => content.id === id ? { ...content, [field]: nextValue } : content);
+            } else {
+                adminSerier = adminSerier.map(content => content.id === id ? { ...content, [field]: nextValue } : content);
+            }
             sessionStorage.removeItem("adminCache");
             sessionStorage.removeItem("adminCacheTid");
 
@@ -180,11 +186,15 @@
             visMelding(`${item.tittel || id} ble ${field === "publisert" ? (nextValue ? "publisert" : "avpublisert") : (nextValue ? "lagt til i banneret" : "fjernet fra banneret")}.`, "success");
         } catch (err) {
             input.checked = previousValue;
-            console.error("Kunne ikke oppdatere filmstatus:", err);
+            console.error("Kunne ikke oppdatere innholdsstatus:", err);
             visMelding("Kunne ikke lagre endringen: " + err.message, "error");
         } finally {
             input.disabled = false;
         }
+    }
+
+    ["filmTableBody", "serieTableBody"].forEach(tableId => {
+        document.getElementById(tableId)?.addEventListener("change", lagreInnholdsstatus);
     });
 
     window.genererIDogAutomater = function() {
@@ -352,8 +362,11 @@
                 .sort((a, b) => a.tittel.localeCompare(b.tittel, "no"));
 
             const pageGallerySelect = document.getElementById("menuPageGallery");
+            const manageGallerySelect = document.getElementById("galleryManageSelect");
+            const selectedGalleryId = redigererGalleriId || manageGallerySelect?.value || "";
             const genreDatalist = document.getElementById("availableGenres");
             pageGallerySelect?.replaceChildren(new Option("Velg galleri", ""));
+            manageGallerySelect?.replaceChildren(new Option("Velg et eksisterende galleri", ""));
             genreDatalist?.replaceChildren();
 
             sorterteSjangere.forEach(item => {
@@ -365,7 +378,9 @@
             });
             gallerier.forEach(item => {
                 if (pageGallerySelect) leggTilValg(pageGallerySelect, item.id, item.tittel || item.id);
+                if (manageGallerySelect) leggTilValg(manageGallerySelect, item.id, item.tittel || item.id);
             });
+            if (manageGallerySelect) manageGallerySelect.value = selectedGalleryId;
 
             tegnKatalogListe(document.getElementById("genreList"), sorterteSjangere, "sjanger");
             tegnGalleriListe(document.getElementById("galleryList"), gallerier);
@@ -432,7 +447,11 @@
                 : [];
             document.getElementById("galleryTitle").value = galleri.tittel || "";
             document.getElementById("galleryType").value = galleri.type || "alle";
+            document.getElementById("galleryLayout").value = galleri.visningsformat || "carousel";
+            document.getElementById("galleryCardSize").value = galleri.kortstorrelse || "standard";
+            document.getElementById("galleryColumns").value = Number(galleri.kolonner) || 4;
             document.getElementById("galleryOrder").value = Number(galleri.rekkefolge) || 0;
+            document.getElementById("galleryManageSelect").value = id;
             document.getElementById("galleryFormHeading").textContent = `Rediger galleri: ${galleri.tittel || id}`;
             document.getElementById("saveGalleryBtn").innerHTML = '<i class="fas fa-save"></i> Lagre galleri';
             document.getElementById("cancelGalleryEditBtn").classList.remove("hidden");
@@ -445,12 +464,21 @@
         }
     };
 
+    document.getElementById("galleryManageSelect")?.addEventListener("change", event => {
+        const id = event.currentTarget.value;
+        if (id) window.redigerGalleri(id);
+    });
+
     document.getElementById("galleryType")?.addEventListener("change", oppdaterGalleriTittelVelger);
     document.getElementById("cancelGalleryEditBtn")?.addEventListener("click", () => {
         redigererGalleriId = null;
         gallerietsInnhold = [];
+        document.getElementById("galleryManageSelect").value = "";
         document.getElementById("galleryTitle").value = "";
         document.getElementById("galleryType").value = "alle";
+        document.getElementById("galleryLayout").value = "carousel";
+        document.getElementById("galleryCardSize").value = "standard";
+        document.getElementById("galleryColumns").value = "4";
         document.getElementById("galleryOrder").value = "0";
         document.getElementById("galleryFormHeading").textContent = "Opprett galleri";
         document.getElementById("saveGalleryBtn").innerHTML = '<i class="fas fa-plus"></i> Opprett galleri';
@@ -469,6 +497,10 @@
         if (!["filmer", "serier"].includes(entry.type) || !entry.id) return;
         if (gallerietsInnhold.some(item => item.type === entry.type && item.id === entry.id)) {
             visMelding("Denne tittelen er allerede i galleriet.", "error");
+            return;
+        }
+        if (document.getElementById("galleryLayout").value === "top10" && gallerietsInnhold.length >= 10) {
+            visMelding("En Topp 10-liste kan inneholde maksimalt ti titler.", "error");
             return;
         }
         gallerietsInnhold.push(entry);
@@ -517,10 +549,18 @@
     window.opprettGalleri = async function() {
         const tittel = document.getElementById("galleryTitle").value.trim();
         const type = document.getElementById("galleryType").value;
+        const visningsformat = document.getElementById("galleryLayout").value;
+        const kortstorrelse = document.getElementById("galleryCardSize").value;
+        const kolonner = Number(document.getElementById("galleryColumns").value);
         const rekkefolge = Number(document.getElementById("galleryOrder").value);
         const id = redigererGalleriId || lagSlug(tittel);
-        if (!tittel || !id || !["alle", "filmer", "serier"].includes(type) || !Number.isInteger(rekkefolge) || rekkefolge < 0) {
-            visMelding("Fyll ut et navn, en gyldig innholdstype og en rekkefølge på 0 eller høyere.", "error");
+        if (!tittel || !id
+            || !["alle", "filmer", "serier"].includes(type)
+            || !["carousel", "grid", "top10", "featured"].includes(visningsformat)
+            || !["compact", "standard", "large"].includes(kortstorrelse)
+            || !Number.isInteger(kolonner) || kolonner < 1 || kolonner > 8
+            || !Number.isInteger(rekkefolge) || rekkefolge < 0) {
+            visMelding("Kontroller tittel, innholdstype, visningsformat, størrelse og rekkefølge.", "error");
             return;
         }
         if (gallerietsInnhold.length === 0) {
@@ -531,18 +571,35 @@
             visMelding("Alle titlene må samsvare med valgt innholdstype.", "error");
             return;
         }
+        if (visningsformat === "top10" && gallerietsInnhold.length > 10) {
+            visMelding("En Topp 10-liste kan inneholde maksimalt ti titler.", "error");
+            return;
+        }
         try {
             const reference = doc(db, "gallerier", id);
             if (!redigererGalleriId && (await getDoc(reference)).exists()) {
                 visMelding("Et galleri med dette navnet finnes allerede.", "error");
                 return;
             }
-            await setDoc(reference, { tittel, type, innhold: gallerietsInnhold, rekkefolge, aktiv: true }, { merge: true });
+            await setDoc(reference, {
+                tittel,
+                type,
+                visningsformat,
+                kortstorrelse,
+                kolonner,
+                innhold: gallerietsInnhold,
+                rekkefolge,
+                aktiv: true
+            }, { merge: true });
             const varRedigering = Boolean(redigererGalleriId);
             redigererGalleriId = null;
             gallerietsInnhold = [];
+            document.getElementById("galleryManageSelect").value = "";
             document.getElementById("galleryTitle").value = "";
             document.getElementById("galleryType").value = "alle";
+            document.getElementById("galleryLayout").value = "carousel";
+            document.getElementById("galleryCardSize").value = "standard";
+            document.getElementById("galleryColumns").value = "4";
             document.getElementById("galleryOrder").value = "0";
             document.getElementById("galleryFormHeading").textContent = "Opprett galleri";
             document.getElementById("saveGalleryBtn").innerHTML = '<i class="fas fa-plus"></i> Opprett galleri';
@@ -658,7 +715,7 @@
 
     window.nullstillSkjema = function() {
         document.getElementById("skjemaTittelHeading").textContent = "Legg til ny tittel";
-        document.getElementById("skjemaUnderTekst").textContent = "Fyll ut skjemaet. Nye filmer lagres som upubliserte og publiseres fra filmlisten.";
+        document.getElementById("skjemaUnderTekst").textContent = "Fyll ut skjemaet. Nye titler lagres som upubliserte og publiseres fra innholdslisten.";
         
         const inpId = document.getElementById("inpId");
         inpId.removeAttribute("data-redigerer");
@@ -771,7 +828,8 @@
         const tr = document.createElement("tr");
         tr.className = "clickable-row";
         tr.id = `rad-${samling}-${id}`;
-        if (samling === "filmer") tr.dataset.filmId = id;
+        tr.dataset.contentId = id;
+        tr.dataset.contentCollection = samling;
         const tittel = data.tittel || id;
         
         if (samling === "filmer") {
@@ -780,8 +838,8 @@
                 <td>${escapeHtml(id)}</td>
                 <td><strong>${escapeHtml(tittel)}</strong></td>
                 <td>${escapeHtml(sjangerInfo)}</td>
-                <td class="film-setting-cell">${lagFilmBryter("publisert", filmErPublisert(data), tittel)}</td>
-                <td class="film-setting-cell">${lagFilmBryter("visIBanner", filmHarBanner(data), tittel)}</td>
+                <td class="content-setting-cell">${lagInnholdsbryter("publisert", innholdErPublisert(data), tittel)}</td>
+                <td class="content-setting-cell">${lagInnholdsbryter("visIBanner", innholdHarBanner(data), tittel)}</td>
                 <td>
                     <button class="btn-slett" data-samling="${samling}" data-id="${id}" style="background:#FF5252; color:#fff; padding:6px 12px; font-size:13px;" onclick="event.stopPropagation();"><i class="fas fa-trash"></i> Slett</button>
                 </td>
@@ -793,6 +851,8 @@
                 <td>${escapeHtml(id)}</td>
                 <td><strong>${escapeHtml(tittel)}</strong></td>
                 <td>${antSesonger} sesong(er)</td>
+                <td class="content-setting-cell">${lagInnholdsbryter("publisert", innholdErPublisert(data), tittel)}</td>
+                <td class="content-setting-cell">${lagInnholdsbryter("visIBanner", innholdHarBanner(data), tittel)}</td>
                 <td>
                     <button class="btn-slett" data-samling="${samling}" data-id="${id}" style="background:#FF5252; color:#fff; padding:6px 12px; font-size:13px;" onclick="event.stopPropagation();"><i class="fas fa-trash"></i> Slett</button>
                 </td>
@@ -801,7 +861,7 @@
         }
 
         tr.addEventListener("click", event => {
-            if (event.target.closest("[data-film-setting]")) return;
+            if (event.target.closest(".admin-switch")) return;
             const latestData = samling === "filmer"
                 ? adminFilmer.find(film => film.id === id) || data
                 : adminSerier.find(serie => serie.id === id) || data;
@@ -845,7 +905,7 @@
         document.getElementById("inpTittel").value = data.tittel || "";
         document.getElementById("inpRating").value = data.rating || "";
         document.getElementById("inpBeskrivelse").value = data.beskrivelse || "";
-        document.getElementById("inpVisIBanner").checked = filmHarBanner(data);
+        document.getElementById("inpVisIBanner").checked = innholdHarBanner(data);
         document.getElementById("inpRegissor").value = data.regissor || "";
         document.getElementById("inpSkuespillere").value = data.skuespillere || "";
         document.getElementById("inpLisens").value = data.lisens || "";
@@ -927,11 +987,16 @@
             expireDate: expDateVal ? new Date(expDateVal).toISOString() : null
         };
 
+        const eksisterendeInnhold = (samling === "filmer" ? adminFilmer : adminSerier).find(item => item.id === id);
+        obj.publisert = document.getElementById("inpId").hasAttribute("data-redigerer")
+            ? (eksisterendeInnhold ? innholdErPublisert(eksisterendeInnhold) : true)
+            : false;
+        if (obj.visIBanner && !obj.banner && !obj.bannerMobil) {
+            visMelding("Legg til et bannerbilde før du slår på hovedbanneret.", "error");
+            return;
+        }
+
         if (samling === "filmer") {
-            const eksisterendeFilm = adminFilmer.find(film => film.id === id);
-            obj.publisert = document.getElementById("inpId").hasAttribute("data-redigerer")
-                ? (eksisterendeFilm ? filmErPublisert(eksisterendeFilm) : true)
-                : false;
             obj.videoUrl = document.getElementById("inpVideoUrl").value.trim();
             obj.subtitleUrl = document.getElementById("inpSubtitleUrl").value.trim();
             obj.watchUrl = `film-mal.html?id=${id}`;

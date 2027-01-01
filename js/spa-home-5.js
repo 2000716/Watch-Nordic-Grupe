@@ -416,9 +416,10 @@
   window.addEventListener("resize", oppdaterAlleGalleripiler);
 
   // ==================== DYNAMISK GALLERI GENERATOR ==================== //
-  function createGalleryItem(itemKey, item) {
+  function createGalleryItem(itemKey, item, contentType = null) {
     const link = document.createElement("a");
-    link.href = `film.html?navn=${encodeURIComponent(itemKey)}`;
+    const resolvedType = contentType || (serier?.[itemKey] === item ? "serier" : "filmer");
+    link.href = `${resolvedType === "serier" ? "serie" : "film"}.html?navn=${encodeURIComponent(itemKey)}`;
     link.classList.add("gallery-item");
     
     if (!item) return link;
@@ -533,7 +534,7 @@
     serieKeys.sort((a, b) => new Date(serier[b]?.publishDate || 0) - new Date(serier[a]?.publishDate || 0));
 
     serieKeys.forEach((key) => {
-      gallery.appendChild(createGalleryItem(key, serier[key]));
+      gallery.appendChild(createGalleryItem(key, serier[key], "serier"));
     });
 
     sjekkOgSkjulSeksjon(seksjonId, galleryId);
@@ -605,7 +606,7 @@
     serieKeys.sort((a, b) => new Date(serier[b]?.publishDate || 0) - new Date(serier[a]?.publishDate || 0));
 
     serieKeys.forEach((key) => {
-      gallery.appendChild(createGalleryItem(key, serier[key]));
+      gallery.appendChild(createGalleryItem(key, serier[key], "serier"));
     });
 
     sjekkOgSkjulSeksjon(seksjonId, galleryId);
@@ -623,18 +624,44 @@
       const expireDate = item.expireDate ? new Date(item.expireDate).getTime() : 0;
       if ((publishDate && publishDate > nå) || (expireDate && expireDate <= nå)) return null;
       if (erInnloggetSomBarn && (!erEgnetForBarn(item) || !sjekkAldersgrense(item))) return null;
-      return { id: reference.id, item };
+      return { id: reference.id, type: reference.type, item };
     }).filter(Boolean);
+  }
+
+  function lagTopp10Kort(id, item, type, plassering) {
+    const card = createGalleryItem(id, item, type);
+    card.classList.remove("gallery-item");
+    card.classList.add("top10-item", "managed-top10-item");
+    const image = card.querySelector("img");
+    const poster = item.posterVertikal || item.poster || item.bilde || "";
+    if (image && poster) image.src = poster;
+
+    const number = document.createElement("div");
+    number.className = "top10-number";
+    number.textContent = plassering;
+    card.appendChild(number);
+    return card;
   }
 
   function lagAdministrertGalleri(galleri, galleriId) {
     const innhold = galleriensInnhold(galleri);
     if (innhold.length === 0) return null;
+    const gyldigeFormater = ["carousel", "grid", "top10", "featured"];
+    const gyldigeStorrelser = ["compact", "standard", "large"];
+    const visningsformat = gyldigeFormater.includes(galleri.visningsformat) ? galleri.visningsformat : "carousel";
+    const kortstorrelse = gyldigeStorrelser.includes(galleri.kortstorrelse) ? galleri.kortstorrelse : "standard";
+    const kolonner = Number.isInteger(Number(galleri.kolonner)) && Number(galleri.kolonner) >= 1 && Number(galleri.kolonner) <= 8
+      ? Number(galleri.kolonner)
+      : 4;
 
     const section = document.createElement("section");
     section.className = "gallery-section managed-gallery-section";
+    section.classList.add(`managed-gallery-${visningsformat}`);
     section.dataset.galleryId = galleriId;
     section.dataset.galleryType = galleri.type || "alle";
+    section.dataset.cardSize = kortstorrelse;
+    section.dataset.columns = String(kolonner);
+    section.style.setProperty("--managed-gallery-columns", String(kolonner));
     section.id = `managed-gallery-${galleriId}`;
 
     const heading = document.createElement("h2");
@@ -651,8 +678,27 @@
       <div class="fade-right"></div>
     `;
     const gallery = wrapper.querySelector(".image-gallery");
-    innhold.forEach(({ id, item }) => {
-      gallery.appendChild(createGalleryItem(id, item));
+    if (visningsformat === "top10") gallery.classList.add("top10-gallery");
+    const galleriElementer = visningsformat === "top10" ? innhold.slice(0, 10) : innhold;
+    galleriElementer.forEach(({ id, item, type }, index) => {
+      if (visningsformat === "top10") {
+        gallery.appendChild(lagTopp10Kort(id, item, type, index + 1));
+        return;
+      }
+
+      const card = createGalleryItem(id, item, type);
+      const image = card.querySelector("img");
+      if (image && visningsformat === "featured") {
+        const banner = window.innerWidth <= 768
+          ? (item.bannerMobil || item.banner || item.bakgrunnMobil || item.bakgrunn)
+          : (item.banner || item.bakgrunn || item.poster);
+        if (banner) image.src = banner;
+        card.classList.add("managed-featured-card");
+      } else if (image && visningsformat === "grid") {
+        const poster = item.posterVertikal || item.poster || item.bilde;
+        if (poster) image.src = poster;
+      }
+      gallery.appendChild(card);
     });
 
     section.appendChild(wrapper);
