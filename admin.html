@@ -430,6 +430,24 @@
                         <p id="tmdbSearchStatus" class="tmdb-search-status" aria-live="polite"></p>
                         <div id="tmdbSearchResults" class="tmdb-search-results"></div>
                     </details>
+
+                    <details class="tmdb-search archive-search">
+                        <summary>Søk etter filmer i Internet Archive</summary>
+                        <p>Søker bare etter filmer. Velg en tittel for å finne en MP4-fil og fylle inn Video URL i skjemaet.</p>
+                        <form id="archiveSearchForm">
+                            <div class="form-grid">
+                                <div>
+                                    <label for="archiveQuery">Søk etter filmtittel</label>
+                                    <input id="archiveQuery" type="search" placeholder="Søk etter film..." required>
+                                </div>
+                                <div class="tmdb-search-action">
+                                    <button id="archiveSearchButton" type="submit"><i class="fas fa-search"></i> Søk i Internet Archive</button>
+                                </div>
+                            </div>
+                        </form>
+                        <p id="archiveSearchStatus" class="tmdb-search-status" aria-live="polite"></p>
+                        <div id="archiveSearchResults" class="tmdb-search-results"></div>
+                    </details>
             </div>
 
         </div>

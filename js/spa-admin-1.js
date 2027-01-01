@@ -4,6 +4,8 @@
     import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
     let tmdbSearchController = null;
+    let archiveSearchController = null;
+    let archiveSelectedButton = null;
     let adminFilmer = [];
     let adminSerier = [];
     let redigererGalleriId = null;
@@ -66,6 +68,9 @@
 
     function visLoginSkjema() {
         tmdbSearchController?.abort();
+        archiveSearchController?.abort();
+        if (archiveSelectedButton) archiveSelectedButton.disabled = false;
+        archiveSelectedButton = null;
         const apiKeyInput = document.getElementById("tmdbApiKey");
         if (apiKeyInput) apiKeyInput.value = "";
         document.getElementById("loginSection")?.classList.remove("hidden");
@@ -1280,4 +1285,148 @@
     document.getElementById("tmdbSearchForm")?.addEventListener("submit", event => {
         event.preventDefault();
         searchTmdb();
+    });
+
+    async function fetchInternetArchive(url, signal) {
+        const response = await fetch(url, { signal });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || `Internet Archive returnerte HTTP ${response.status}.`);
+        }
+        return data;
+    }
+
+    function setArchiveStatus(message, isError = false) {
+        const status = document.getElementById("archiveSearchStatus");
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle("error", isError);
+    }
+
+    function renderArchiveResults(results) {
+        const container = document.getElementById("archiveSearchResults");
+        if (!container) return;
+        container.replaceChildren();
+
+        if (results.length === 0) {
+            setArchiveStatus("Ingen filmer ble funnet.");
+            return;
+        }
+
+        results.forEach(result => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "tmdb-result";
+
+            const details = document.createElement("span");
+            const name = document.createElement("strong");
+            name.textContent = result.title || result.identifier;
+            const meta = document.createElement("small");
+            meta.textContent = `Film${result.year ? ` · ${result.year}` : ""}`;
+            details.append(name, meta);
+            button.appendChild(details);
+
+            button.addEventListener("click", () => loadArchiveMovie(result, button));
+            container.appendChild(button);
+        });
+
+        setArchiveStatus(`Fant ${results.length} filmer. Velg en tittel for å finne MP4-lenken.`);
+    }
+
+    async function searchInternetArchive() {
+        const searchTerm = document.getElementById("archiveQuery")?.value.trim();
+        const searchButton = document.getElementById("archiveSearchButton");
+        const resultsContainer = document.getElementById("archiveSearchResults");
+        if (!searchTerm) {
+            setArchiveStatus("Skriv inn en filmtittel.", true);
+            return;
+        }
+
+        archiveSearchController?.abort();
+        if (archiveSelectedButton) archiveSelectedButton.disabled = false;
+        archiveSelectedButton = null;
+        const controller = new AbortController();
+        archiveSearchController = controller;
+        if (searchButton) searchButton.disabled = true;
+        resultsContainer?.replaceChildren();
+        setArchiveStatus("Søker etter filmer i Internet Archive …");
+
+        try {
+            const query = `mediatype:movies AND title:"${searchTerm.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+            const url = new URL("https://archive.org/advancedsearch.php");
+            url.searchParams.set("q", query);
+            ["identifier", "title", "year"].forEach(field => url.searchParams.append("fl[]", field));
+            url.searchParams.set("rows", "20");
+            url.searchParams.set("page", "1");
+            url.searchParams.set("output", "json");
+
+            const data = await fetchInternetArchive(url, controller.signal);
+            if (archiveSearchController !== controller) return;
+            renderArchiveResults(data.response?.docs || []);
+        } catch (error) {
+            if (error.name === "AbortError") return;
+            console.error("Internet Archive-søk feilet:", error);
+            setArchiveStatus(`Kunne ikke søke i Internet Archive: ${error.message}`, true);
+        } finally {
+            if (archiveSearchController === controller) {
+                archiveSearchController = null;
+                if (searchButton) searchButton.disabled = false;
+            }
+        }
+    }
+
+    async function loadArchiveMovie(result, selectedButton) {
+        archiveSearchController?.abort();
+        if (archiveSelectedButton) archiveSelectedButton.disabled = false;
+        archiveSelectedButton = selectedButton;
+        const controller = new AbortController();
+        archiveSearchController = controller;
+        selectedButton.disabled = true;
+        setArchiveStatus(`Henter MP4-fil for «${result.title || result.identifier}» …`);
+
+        try {
+            const data = await fetchInternetArchive(
+                `https://archive.org/metadata/${encodeURIComponent(result.identifier)}`,
+                controller.signal
+            );
+            if (archiveSearchController !== controller) return;
+
+            const mp4Files = (data.files || []).filter(file =>
+                typeof file.name === "string" &&
+                /\.mp4$/i.test(file.name) &&
+                file.private !== true &&
+                file.private !== "true"
+            );
+            mp4Files.sort((a, b) => (Number(b.size) || 0) - (Number(a.size) || 0));
+            const mp4File = mp4Files[0];
+            if (!mp4File) {
+                setArchiveStatus("Denne filmen har ingen tilgjengelig MP4-fil i Internet Archive.", true);
+                return;
+            }
+
+            const encodedFilePath = mp4File.name.split("/").map(encodeURIComponent).join("/");
+            if (document.getElementById("inpId")?.hasAttribute("data-redigerer")) {
+                window.nullstillSkjema();
+            }
+            document.getElementById("inpType").value = "filmer";
+            window.byttInnholdsType();
+            document.getElementById("inpVideoUrl").value =
+                `https://archive.org/download/${encodeURIComponent(result.identifier)}/${encodedFilePath}`;
+            setArchiveStatus(`MP4-lenken for «${result.title || result.identifier}» er lagt inn i Video URL.`);
+        } catch (error) {
+            if (error.name === "AbortError") return;
+            console.error("Kunne ikke hente MP4 fra Internet Archive:", error);
+            setArchiveStatus(`Kunne ikke hente filmfilen: ${error.message}`, true);
+        } finally {
+            if (archiveSearchController === controller) {
+                archiveSearchController = null;
+                selectedButton.disabled = false;
+                archiveSelectedButton = null;
+            }
+        }
+    }
+
+    document.getElementById("archiveSearchForm")?.addEventListener("submit", event => {
+        event.preventDefault();
+        searchInternetArchive();
     });
