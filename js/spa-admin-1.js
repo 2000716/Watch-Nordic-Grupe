@@ -468,6 +468,7 @@
             document.getElementById("galleryType").value = galleri.type || "alle";
             document.getElementById("galleryLayout").value = galleri.visningsformat || "carousel";
             document.getElementById("galleryCardSize").value = galleri.kortstorrelse || "standard";
+            document.getElementById("galleryPosterFormat").value = galleri.posterFormat || "auto";
             document.getElementById("galleryColumns").value = Number(galleri.kolonner) || 4;
             document.getElementById("galleryOrder").value = Number(galleri.rekkefolge) || 0;
             document.getElementById("galleryManageSelect").value = id;
@@ -497,6 +498,7 @@
         document.getElementById("galleryType").value = "alle";
         document.getElementById("galleryLayout").value = "carousel";
         document.getElementById("galleryCardSize").value = "standard";
+        document.getElementById("galleryPosterFormat").value = "auto";
         document.getElementById("galleryColumns").value = "4";
         document.getElementById("galleryOrder").value = "0";
         document.getElementById("galleryFormHeading").textContent = "Opprett galleri";
@@ -570,6 +572,7 @@
         const type = document.getElementById("galleryType").value;
         const visningsformat = document.getElementById("galleryLayout").value;
         const kortstorrelse = document.getElementById("galleryCardSize").value;
+        const posterFormat = document.getElementById("galleryPosterFormat").value;
         const kolonner = Number(document.getElementById("galleryColumns").value);
         const rekkefolge = Number(document.getElementById("galleryOrder").value);
         const id = redigererGalleriId || lagSlug(tittel);
@@ -577,6 +580,7 @@
             || !["alle", "filmer", "serier"].includes(type)
             || !["carousel", "grid", "top10", "featured"].includes(visningsformat)
             || !["compact", "standard", "large"].includes(kortstorrelse)
+            || !["auto", "vertical", "horizontal"].includes(posterFormat)
             || !Number.isInteger(kolonner) || kolonner < 1 || kolonner > 8
             || !Number.isInteger(rekkefolge) || rekkefolge < 0) {
             visMelding("Kontroller tittel, innholdstype, visningsformat, størrelse og rekkefølge.", "error");
@@ -605,6 +609,7 @@
                 type,
                 visningsformat,
                 kortstorrelse,
+                posterFormat,
                 kolonner,
                 innhold: gallerietsInnhold,
                 rekkefolge,
@@ -619,6 +624,7 @@
             document.getElementById("galleryType").value = "alle";
             document.getElementById("galleryLayout").value = "carousel";
             document.getElementById("galleryCardSize").value = "standard";
+            document.getElementById("galleryPosterFormat").value = "auto";
             document.getElementById("galleryColumns").value = "4";
             document.getElementById("galleryOrder").value = "0";
             document.getElementById("galleryFormHeading").textContent = "Opprett galleri";

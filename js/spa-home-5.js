@@ -632,13 +632,25 @@
     }).filter(Boolean);
   }
 
-  function lagTopp10Kort(id, item, type, plassering) {
+  function hentPosterForFormat(item, posterFormat) {
+    if (posterFormat === "horizontal") {
+      return item.bannerMobil || item.bakgrunnMobil || item.banner || item.bakgrunn || item.poster || item.bilde || "";
+    }
+    if (posterFormat === "vertical") {
+      return item.posterVertikal || item.poster || item.bilde || "";
+    }
+    return window.innerWidth <= 768
+      ? (item.posterVertikal || item.poster || item.bakgrunn || item.bilde || "")
+      : (item.poster || item.bakgrunn || item.posterVertikal || item.bilde || "");
+  }
+
+  function lagTopp10Kort(id, item, type, plassering, posterFormat = "auto") {
     const card = createGalleryItem(id, item, type);
     card.classList.remove("gallery-item");
     card.classList.add("top10-item", "managed-top10-item");
     card.querySelector(".image-overlay")?.remove();
     const image = card.querySelector("img");
-    const poster = item.posterVertikal || item.poster || item.bilde || "";
+    const poster = hentPosterForFormat(item, posterFormat);
     if (image && poster) image.src = poster;
 
     const number = document.createElement("div");
@@ -655,6 +667,7 @@
     const gyldigeStorrelser = ["compact", "standard", "large"];
     const visningsformat = gyldigeFormater.includes(galleri.visningsformat) ? galleri.visningsformat : "carousel";
     const kortstorrelse = gyldigeStorrelser.includes(galleri.kortstorrelse) ? galleri.kortstorrelse : "standard";
+    const posterFormat = ["auto", "vertical", "horizontal"].includes(galleri.posterFormat) ? galleri.posterFormat : "auto";
     const kolonner = Number.isInteger(Number(galleri.kolonner)) && Number(galleri.kolonner) >= 1 && Number(galleri.kolonner) <= 8
       ? Number(galleri.kolonner)
       : 4;
@@ -665,6 +678,7 @@
     section.dataset.galleryId = galleriId;
     section.dataset.galleryType = galleri.type || "alle";
     section.dataset.cardSize = kortstorrelse;
+    section.dataset.posterFormat = posterFormat;
     section.dataset.columns = String(kolonner);
     section.style.setProperty("--managed-gallery-columns", String(kolonner));
     section.id = `managed-gallery-${galleriId}`;
@@ -687,12 +701,13 @@
     const galleriElementer = visningsformat === "top10" ? innhold.slice(0, 10) : innhold;
     galleriElementer.forEach(({ id, item, type }, index) => {
       if (visningsformat === "top10") {
-        gallery.appendChild(lagTopp10Kort(id, item, type, index + 1));
+        gallery.appendChild(lagTopp10Kort(id, item, type, index + 1, posterFormat));
         return;
       }
 
       const card = createGalleryItem(id, item, type);
       const image = card.querySelector("img");
+      const valgtPoster = hentPosterForFormat(item, posterFormat);
       if (image && visningsformat === "featured") {
         const banner = window.innerWidth <= 768
           ? (item.bannerMobil || item.banner || item.bakgrunnMobil || item.bakgrunn)
@@ -700,8 +715,9 @@
         if (banner) image.src = banner;
         card.classList.add("managed-featured-card");
       } else if (image && visningsformat === "grid") {
-        const poster = item.posterVertikal || item.poster || item.bilde;
-        if (poster) image.src = poster;
+        if (valgtPoster) image.src = valgtPoster;
+      } else if (image && valgtPoster) {
+        image.src = valgtPoster;
       }
       gallery.appendChild(card);
     });

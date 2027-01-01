@@ -402,7 +402,7 @@
       gap: 40px; 
       padding: 20px 50px; 
       overflow-x: auto;
-      overflow-y: hidden;
+      overflow-y: visible;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
@@ -435,13 +435,13 @@
     .top10-number {
       position: absolute;
       bottom: -15px; 
-      left: -20px;    
+      left: -26px;
       font-size: 90px; 
       font-weight: 900;
       line-height: 1;
       color: transparent;
       -webkit-text-stroke: 4px #00FFCC; /* Endret til grønn farge (#00FFCC) */
-      z-index: 2;
+      z-index: 5;
       transition: all 0.3s ease;
       pointer-events: none;
     }
@@ -796,6 +796,10 @@
       }
 
       /* TOP 10 GALLERI (MOBIL) */
+      .gallery-section .top10-gallery {
+        overflow-y: visible !important;
+      }
+
       .gallery-section .top10-item {
         width: 155px !important;
         flex-shrink: 0 !important;
@@ -812,9 +816,9 @@
       }
 
       .top10-number {
-        font-size: 44px !important;
-        left: 2px !important;
-        bottom: 2px !important;
+        font-size: 72px !important;
+        left: -8px !important;
+        bottom: -6px !important;
         -webkit-text-stroke: 1.5px #00FFCC !important; /* Endret til grønn på mobil også */
       }
 
@@ -1036,6 +1040,18 @@
   height: var(--managed-top10-height) !important;
 }
 
+.managed-gallery-section[data-poster-format="horizontal"] .image-gallery > .gallery-item img {
+  aspect-ratio: 16 / 9;
+  height: auto !important;
+  object-fit: cover;
+}
+
+.managed-gallery-section[data-poster-format="vertical"] .image-gallery > .gallery-item img {
+  aspect-ratio: 2 / 3;
+  height: auto !important;
+  object-fit: cover;
+}
+
 .gallery-setting-help {
   align-self: end;
   margin: 0 0 14px;
@@ -1086,5 +1102,26 @@
   .gallery-section.managed-gallery-section.managed-gallery-top10 .image-gallery > .managed-top10-item img {
     width: 100% !important;
     height: var(--managed-mobile-top10-height) !important;
+  }
+
+  .gallery-section.managed-gallery-section[data-poster-format="horizontal"] .image-gallery > .gallery-item {
+    width: 260px !important;
+    flex-basis: 260px !important;
+  }
+
+  .gallery-section.managed-gallery-section[data-poster-format="horizontal"] .image-gallery > .gallery-item img {
+    width: 100% !important;
+    height: 146px !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+
+  .gallery-section.managed-gallery-section[data-poster-format="horizontal"] .image-gallery > .managed-top10-item {
+    width: 260px !important;
+  }
+
+  .gallery-section.managed-gallery-section[data-poster-format="horizontal"] .image-gallery > .managed-top10-item img {
+    width: 100% !important;
+    height: 146px !important;
+    aspect-ratio: 16 / 9 !important;
   }
 }
